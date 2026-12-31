@@ -80,12 +80,8 @@ jobs:
           path: salida/*.dmg
           if-no-files-found: error
 
-  windows-sdk:
-    uses: ./.github/workflows/windows-sdk.yml
-
   windows:
     name: Windows
-    needs: windows-sdk
     runs-on: windows-latest
     timeout-minutes: 120
     env:
@@ -98,18 +94,43 @@ jobs:
       - uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
         with:
           key: instaladores-windows
-      - uses: ./.github/actions/windows-desktop-sdk
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Bibliotecas
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Invoke-WebRequest "https://github.com/mamba-org/micromamba-releases/releases/latest/download/micromamba-win-64.exe" -OutFile "$env:RUNNER_TEMP\micromamba.exe"
+          $env:MAMBA_ROOT_PREFIX = "$env:RUNNER_TEMP\mamba"
+          & "$env:RUNNER_TEMP\micromamba.exe" create -y -p "$env:RUNNER_TEMP\libs" --override-channels -c conda-forge ffmpeg=8
+          if ($LASTEXITCODE -ne 0) { throw 'Fallo al bajar bibliotecas' }
+          python -m pip install pefile
+          "FFMPEG_DIR=$env:RUNNER_TEMP\libs\Library" >> $env:GITHUB_ENV
       - name: Compilar
         run: cargo build --release --locked --target x86_64-pc-windows-msvc -p reco-gui --features load-dynamic
       - name: Crear instalador
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          python scripts/stage_windows_desktop.py "target/x86_64-pc-windows-msvc/release/reco-gui.exe" --sdk "$env:FFMPEG_DIR" --runtime-cache "$env:RUNNER_TEMP/windows-runtimes" --output reco-windows
+          python empaquetado/windows_paquete.py "target/x86_64-pc-windows-msvc/release/reco-gui.exe" "$env:RUNNER_TEMP\libs" "$env:RUNNER_TEMP\runtimes" reco-windows
           if ($LASTEXITCODE -ne 0) { throw 'Fallo al empaquetar' }
           New-Item -ItemType Directory reco-windows/models | Out-Null
           Invoke-WebRequest $env:MODEL_URL -OutFile reco-windows/models/yolo26n.onnx
-          Copy-Item empaquetado/LEEME.txt reco-windows/
+          # The package must work without the build libraries on PATH.
+          $old = $env:PATH; $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          & .\reco-windows\ffmpeg.exe -v error -f lavfi -i testsrc2=s=2240x896:d=1 -c:v libx264 "$env:RUNNER_TEMP\t.mp4"
+          if ($LASTEXITCODE -ne 0) { throw 'ffmpeg no funciona en el paquete' }
+          & .\reco-windows\ffprobe.exe -v error "$env:RUNNER_TEMP\t.mp4"
+          if ($LASTEXITCODE -ne 0) { throw 'ffprobe no funciona en el paquete' }
+          $app = Start-Process .\reco-windows\reco-gui.exe -PassThru
+          Start-Sleep 15
+          if ($app.HasExited) {
+            Get-ChildItem "$env:LOCALAPPDATA" -Recurse -Filter *.log -ErrorAction SilentlyContinue | Where-Object FullName -match 'reco' | Get-Content -Tail 30
+            throw "La app se cierra sola: $($app.ExitCode)"
+          }
+          Stop-Process $app; Write-Host 'La app arranca'
+          $env:PATH = $old
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; if ($LASTEXITCODE -ne 0) { throw 'Falta Inno Setup' } }
           & $iscc empaquetado\reco.iss
