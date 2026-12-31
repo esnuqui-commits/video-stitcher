@@ -12,6 +12,8 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 const COLS: usize = 1344;
 const ROWS: usize = 12;
 const STEP_SECS: f64 = 10.0;
+/// Largest yaw change searched between samples, in columns (about 6 degrees).
+const SEARCH: i64 = 24;
 
 fn even(value: f64) -> i64 {
     (value / 2.0).round() as i64 * 2
@@ -79,12 +81,12 @@ fn drift(frames: &[Vec<u8>]) -> Vec<f64> {
     let (mut reference, mut base) = (&frames[0], 0.0_f64);
     for frame in &frames[1..] {
         let centre = (positions[positions.len() - 1] - base).round() as i64;
-        let costs: Vec<f64> = (centre - 8..=centre + 8)
+        let costs: Vec<f64> = (centre - SEARCH..=centre + SEARCH)
             .map(|shift| cost(reference, frame, shift) as f64)
             .collect();
         let best = (0..costs.len())
             .min_by(|&a, &b| costs[a].total_cmp(&costs[b]))
-            .unwrap_or(8);
+            .unwrap_or(SEARCH as usize);
         let mut fraction = 0.0;
         if best > 0 && best + 1 < costs.len() {
             let curve = costs[best - 1] - 2.0 * costs[best] + costs[best + 1];
@@ -92,7 +94,7 @@ fn drift(frames: &[Vec<u8>]) -> Vec<f64> {
                 fraction = 0.5 * (costs[best - 1] - costs[best + 1]) / curve;
             }
         }
-        let position = base + (centre - 8 + best as i64) as f64 + fraction;
+        let position = base + (centre - SEARCH + best as i64) as f64 + fraction;
         positions.push(position);
         if (position - base).abs() > 40.0 {
             (reference, base) = (frame, position);
@@ -195,9 +197,10 @@ pub(crate) fn prepare(
     let limit = width - w as f64;
     let crop_x = |seconds: f64| {
         let at = seconds / STEP_SECS;
-        let i = (at as usize).min(drift.len() - 1);
+        // Past the last sample, keep the latest rate until the video ends.
+        let i = (at as usize).min(drift.len().saturating_sub(2));
         let j = (i + 1).min(drift.len() - 1);
-        let moved = drift[i] + (drift[j] - drift[i]) * (at - i as f64).clamp(0.0, 1.0);
+        let moved = drift[i] + (drift[j] - drift[i]) * (at - i as f64);
         even((limit / 2.0 + moved).clamp(0.0, limit))
     };
     let first = crop_x(0.0);
@@ -351,12 +354,12 @@ mod tests {
         let frames: Vec<Vec<u8>> = (0..20)
             .map(|i| {
                 let mut row = scene.clone();
-                row.rotate_right(i * 5);
+                row.rotate_right(i * 15);
                 row.repeat(ROWS)
             })
             .collect();
         let measured = drift(&frames);
-        assert!((measured[19] - 95.0).abs() < 1.0, "{measured:?}");
+        assert!((measured[19] - 285.0).abs() < 1.0, "{measured:?}");
     }
 
     /// `RECO_GOPRO_SAMPLE=video.mp4 cargo test -- --ignored prepares_a_real_export`
