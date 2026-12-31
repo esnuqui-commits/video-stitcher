@@ -8,8 +8,8 @@ Windows: abre el instalador. Si sale el aviso azul: Mas informacion > Ejecutar d
 
 Uso: carga el video (o Connect live), pulsa tu camara en "My camera" y marca la pista
 con "Set four corners".
-GoPro Max: pulsa "Open GoPro 360 video..." y elige el MP4 360 (5376x2688) exportado con GoPro Player.
-La app lo prepara y lo abre sola.
+GoPro Max: pulsa "Open GoPro 360 videos..." y elige los MP4 360 (5376x2688) exportados con GoPro Player.
+Puedes elegir varios del mismo partido: la app los prepara, los une y los abre sola.
 
 Programa original: https://github.com/reco-project/video-stitcher
 Codigo de esta version: https://github.com/esnuqui-commits/video-stitcher (rama instaladores)

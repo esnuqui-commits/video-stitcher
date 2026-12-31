@@ -1,7 +1,8 @@
 //! Turn an exported GoPro Max 360 video into the court-only panorama the built-in calibration expects.
 //!
 //! Stabilised 360 exports drift slowly in yaw. The drift is measured on a band above the court,
-//! then a moving 150 x 60 degree crop cancels it.
+//! then a moving 150 x 60 degree crop cancels it. Several files of one match share the first
+//! file's framing, so the court stays put across the joins.
 
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
@@ -103,6 +104,34 @@ fn drift(frames: &[Vec<u8>]) -> Vec<f64> {
     positions
 }
 
+/// Yaw offset of `frame` against `reference`, searched over the whole sphere, in columns.
+fn align(reference: &[u8], frame: &[u8]) -> i64 {
+    let half = COLS as i64 / 2;
+    (-half..half)
+        .min_by_key(|&shift| (cost(reference, frame, shift), shift.abs()))
+        .unwrap_or(0)
+}
+
+/// GoPro names put the chapter before the recording (`GS020123`), so plain name order mixes matches.
+pub(crate) fn sort_recordings(paths: &mut [PathBuf]) {
+    paths.sort_by_key(|path| {
+        let name = path
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_uppercase();
+        let digits = name.get(2..8).filter(|digits| {
+            name.starts_with('G')
+                && name.is_ascii()
+                && digits.bytes().all(|byte| byte.is_ascii_digit())
+        });
+        match digits {
+            Some(digits) => (format!("G{}{}", &digits[2..], &digits[..2]), name),
+            None => (name.clone(), name),
+        }
+    });
+}
+
 fn sample(video: &Path, height: f64, seconds: f64) -> Option<Vec<u8>> {
     let filter = format!(
         "crop=iw:{}:0:{},scale={COLS}:{ROWS}:flags=area,format=gray",
@@ -129,7 +158,7 @@ fn measure(
     duration: f64,
     cancel: &AtomicBool,
     progress: &(impl Fn(f32) + Sync),
-) -> Result<Vec<f64>, String> {
+) -> Result<Vec<Vec<u8>>, String> {
     let count = ((duration - 2.0).max(0.0) / STEP_SECS) as usize + 1;
     let frames = Mutex::new(vec![None; count]);
     let (next, done) = (AtomicUsize::new(0), AtomicUsize::new(0));
@@ -155,40 +184,108 @@ fn measure(
     while frames.len() > 1 && frames.last().is_some_and(Option::is_none) {
         frames.pop();
     }
-    let frames: Vec<_> = frames
+    frames
         .into_iter()
         .collect::<Option<_>>()
-        .ok_or("Some parts of the video could not be read")?;
-    Ok(drift(&frames))
+        .ok_or("Some parts of the video could not be read".into())
 }
 
-/// Prepare `video` and return the new file, written next to it. The source is never modified.
+struct Clip<'a> {
+    video: &'a Path,
+    width: f64,
+    height: f64,
+    duration: f64,
+    /// Whole-pixel yaw offset of the first frame against the first clip.
+    offset: f64,
+    /// Drift after that, in pixels, one value per `STEP_SECS`.
+    drift: Vec<f64>,
+}
+
+/// Prepare `videos` in order and return the new files, each written next to its source.
+/// The sources are never modified.
 pub(crate) fn prepare(
-    video: &Path,
+    videos: &[PathBuf],
     cancel: &AtomicBool,
     progress: impl Fn(f32) + Sync,
-) -> Result<PathBuf, String> {
-    let (width, height, duration) = probe(video)?;
-    if width != 2.0 * height {
-        return Err(format!(
-            "This video is {width}x{height}. Export it from GoPro Player as 360 / equirectangular (twice as wide as tall)."
-        ));
+) -> Result<Vec<PathBuf>, String> {
+    let named = |video: &Path, error: String| {
+        let name = video.file_name().unwrap_or_default().to_string_lossy();
+        format!("{name}: {error}")
+    };
+    // Check every file before the slow work starts.
+    let mut sizes = Vec::new();
+    for video in videos {
+        let (width, height, duration) = probe(video).map_err(|e| named(video, e))?;
+        if width != 2.0 * height {
+            return Err(named(
+                video,
+                format!(
+                    "this video is {width}x{height}. Export it from GoPro Player as 360 / equirectangular (twice as wide as tall)."
+                ),
+            ));
+        }
+        if (width, height) != (5376.0, 2688.0) {
+            return Err(named(
+                video,
+                format!(
+                    "this video is {width}x{height}. Export it from GoPro Player at 5376x2688."
+                ),
+            ));
+        }
+        sizes.push((width, height, duration));
     }
-    if (width, height) != (5376.0, 2688.0) {
-        return Err(format!(
-            "This video is {width}x{height}. Export it from GoPro Player at 5376x2688."
-        ));
-    }
-    let gain = width / COLS as f64;
-    let drift: Vec<f64> = measure(video, height, duration, cancel, &|p| progress(p * 0.2))?
-        .into_iter()
-        .map(|p| p * gain)
-        .collect();
-    log::info!(
-        "GoPro yaw drift: {:.1} degrees",
-        drift[drift.len() - 1] * 360.0 / width
-    );
+    let total: f64 = sizes.iter().map(|size| size.2).sum();
 
+    let mut clips = Vec::new();
+    let mut reference: Option<Vec<u8>> = None;
+    let mut elapsed = 0.0;
+    for (video, &(width, height, duration)) in videos.iter().zip(&sizes) {
+        let step = |p: f32| progress(0.2 * ((elapsed + f64::from(p) * duration) / total) as f32);
+        let frames =
+            measure(video, height, duration, cancel, &step).map_err(|e| named(video, e))?;
+        let gain = width / COLS as f64;
+        let offset = reference
+            .as_ref()
+            .map_or(0, |reference| align(reference, &frames[0]));
+        let drift: Vec<f64> = drift(&frames).into_iter().map(|p| p * gain).collect();
+        log::info!(
+            "GoPro yaw for {video:?}: starts at {:.1} degrees, drifts {:.1}",
+            offset as f64 * 360.0 / COLS as f64,
+            drift[drift.len() - 1] * 360.0 / width
+        );
+        reference.get_or_insert_with(|| frames[0].clone());
+        clips.push(Clip {
+            video,
+            width,
+            height,
+            duration,
+            offset: offset as f64 * gain,
+            drift,
+        });
+        elapsed += duration;
+    }
+
+    let mut outputs = Vec::new();
+    let mut elapsed = 0.0;
+    for clip in &clips {
+        let step = |p: f32| {
+            progress(0.2 + 0.8 * ((elapsed + f64::from(p) * clip.duration) / total) as f32);
+        };
+        outputs.push(render(clip, cancel, &step).map_err(|e| named(clip.video, e))?);
+        elapsed += clip.duration;
+    }
+    Ok(outputs)
+}
+
+fn render(clip: &Clip, cancel: &AtomicBool, progress: &impl Fn(f32)) -> Result<PathBuf, String> {
+    let Clip {
+        video,
+        width,
+        height,
+        duration,
+        offset,
+        ref drift,
+    } = *clip;
     let (w, h, y) = (
         even(width * 150.0 / 360.0),
         even(height * 60.0 / 180.0),
@@ -225,7 +322,14 @@ pub(crate) fn prepare(
     let result = std::fs::write(scratch.join("c.txt"), commands)
         .map_err(|e| format!("Cannot write crop commands: {e}"))
         .and_then(|()| {
-            let filter = format!("sendcmd=f=c.txt,crop={w}:{h}:{first}:{y}");
+            // `hpos` rolls right, so undo a rightward offset with its complement.
+            // Rolling first keeps the crop inside the frame whatever the offset.
+            let roll = if offset == 0.0 {
+                String::new()
+            } else {
+                format!("scroll=hpos={:.9},", (-offset).rem_euclid(width) / width)
+            };
+            let filter = format!("{roll}sendcmd=f=c.txt,crop={w}:{h}:{first}:{y}");
             let mut error = String::new();
             for (input, encoder) in encoders() {
                 let mut command = tool("ffmpeg");
@@ -239,7 +343,7 @@ pub(crate) fn prepare(
                     .args(encoder)
                     .args(["-c:a", "aac", "-movflags", "+faststart"])
                     .arg(std::path::absolute(&partial).unwrap_or_else(|_| partial.clone()));
-                match convert(command, duration, cancel, &|p| progress(0.2 + p * 0.8)) {
+                match convert(command, duration, cancel, progress) {
                     Ok(()) => return Ok(()),
                     Err(e) => error = e,
                 }
@@ -362,13 +466,37 @@ mod tests {
         assert!((measured[19] - 285.0).abs() < 1.0, "{measured:?}");
     }
 
-    /// `RECO_GOPRO_SAMPLE=video.mp4 cargo test -- --ignored prepares_a_real_export`
     #[test]
-    #[ignore = "needs a 5376x2688 video"]
-    fn prepares_a_real_export() {
-        let video = PathBuf::from(std::env::var("RECO_GOPRO_SAMPLE").unwrap());
-        let output = prepare(&video, &AtomicBool::new(false), |p| eprintln!("{p:.2}")).unwrap();
-        let (w, h, _) = probe(&output).unwrap();
-        assert_eq!((w, h), (2240.0, 896.0));
+    fn recordings_sort_by_number_then_chapter() {
+        let mut names: Vec<PathBuf> = ["GS020123.mp4", "GS010124.mp4", "GS010123.mp4"]
+            .map(PathBuf::from)
+            .to_vec();
+        sort_recordings(&mut names);
+        assert_eq!(
+            names,
+            ["GS010123.mp4", "GS020123.mp4", "GS010124.mp4"].map(PathBuf::from)
+        );
+    }
+
+    /// `RECO_GOPRO_SAMPLE="a.mp4;b.mp4" cargo test -- --ignored prepares_real_exports`
+    #[test]
+    #[ignore = "needs 5376x2688 videos"]
+    fn prepares_real_exports() {
+        let videos: Vec<PathBuf> = std::env::var("RECO_GOPRO_SAMPLE")
+            .unwrap()
+            .split(';')
+            .map(PathBuf::from)
+            .collect();
+        let last = Mutex::new(0.0);
+        let outputs = prepare(&videos, &AtomicBool::new(false), |p| {
+            *last.lock().unwrap() = p;
+        })
+        .unwrap();
+        assert_eq!(outputs.len(), videos.len());
+        assert!(*last.lock().unwrap() > 0.9);
+        for output in outputs {
+            let (w, h, _) = probe(&output).unwrap();
+            assert_eq!((w, h), (2240.0, 896.0));
+        }
     }
 }

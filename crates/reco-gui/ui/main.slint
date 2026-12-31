@@ -326,7 +326,7 @@ export component RecoApp inherits Window {
     in-out property <float> gopro-progress: 0.0;
     callback prepare-gopro();
     callback cancel-gopro();
-    callback gopro-ready(string);
+    callback gopro-ready([string]);
     callback gopro-failed(string);
     callback auto-calibrate();
     callback cancel-calibration();
@@ -970,7 +970,7 @@ export component RecoApp inherits Window {
                         HorizontalLayout {
                                     spacing: 6px;
                                     Button {
-                                        text: root.gopro-busy ? "Preparing GoPro video… " + round(root.gopro-progress * 100) + "%" : "Open GoPro 360 video…";
+                                        text: root.gopro-busy ? "Preparing GoPro… " + round(root.gopro-progress * 100) + "%" : "Open GoPro 360 videos…";
                                         horizontal-stretch: 1;
                                         enabled: !root.setup-locked;
                                         clicked => {

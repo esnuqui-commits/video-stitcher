@@ -3069,12 +3069,16 @@ fn main() -> anyhow::Result<()> {
             &app_weak,
             || {
                 let task = rfd::AsyncFileDialog::new()
-                    .set_title("Select the GoPro 360 video")
+                    .set_title("Select the GoPro 360 video(s)")
                     .add_filter("Video", &["mp4", "MP4", "mov", "MOV"])
-                    .pick_file();
-                async move { task.await.map(file_handle_to_path) }
+                    .pick_files();
+                async move { task.await.map(file_handles_to_paths) }
             },
-            move |path, _, app_weak| {
+            move |mut paths, _, app_weak| {
+                if paths.is_empty() {
+                    return;
+                }
+                crate::gopro::sort_recordings(&mut paths);
                 let Some(app) = app_weak.upgrade() else {
                     return;
                 };
@@ -3083,15 +3087,21 @@ fn main() -> anyhow::Result<()> {
                 app.set_gopro_busy(true);
                 let weak = app_weak.clone();
                 std::thread::spawn(move || {
-                    let result = crate::gopro::prepare(&path, &cancel, |progress| {
+                    let result = crate::gopro::prepare(&paths, &cancel, |progress| {
                         let _ =
                             weak.upgrade_in_event_loop(move |app| app.set_gopro_progress(progress));
                     });
                     let _ = weak.upgrade_in_event_loop(move |app| {
                         app.set_gopro_busy(false);
                         match result {
-                            Ok(path) => {
-                                app.invoke_gopro_ready(path.to_string_lossy().to_string().into());
+                            Ok(paths) => {
+                                let paths: Vec<slint::SharedString> = paths
+                                    .iter()
+                                    .map(|path| path.to_string_lossy().to_string().into())
+                                    .collect();
+                                app.invoke_gopro_ready(
+                                    std::rc::Rc::new(slint::VecModel::from(paths)).into(),
+                                );
                             }
                             Err(error) => app.invoke_gopro_failed(error.into()),
                         }
@@ -3105,10 +3115,16 @@ fn main() -> anyhow::Result<()> {
     });
     let app_weak = app.as_weak();
     let state_ref = Rc::clone(&state);
-    app.on_gopro_ready(move |path| {
-        let path = PathBuf::from(path.as_str());
-        let label = display_name(&path);
-        let input = reco_io::FileInput::single(path);
+    app.on_gopro_ready(move |paths| {
+        use slint::Model as _;
+        let paths: Vec<PathBuf> = paths
+            .iter()
+            .map(|path| PathBuf::from(path.as_str()))
+            .collect();
+        let Ok(input) = reco_io::FileInput::from_segments(paths) else {
+            return;
+        };
+        let label = display_name(input.first());
         let Some(app) = app_weak.upgrade() else {
             return;
         };
