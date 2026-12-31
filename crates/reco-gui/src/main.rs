@@ -13,6 +13,7 @@
 #[cfg(test)]
 mod calibration_edit_tests;
 mod calibration_job;
+mod cameras;
 mod coverage_worker;
 mod export;
 mod field_editor;
@@ -3038,6 +3039,23 @@ fn main() -> anyhow::Result<()> {
         );
     });
 
+    let app_weak = app.as_weak();
+    let state_ref = Rc::clone(&state);
+    app.on_use_camera(
+        move |index| match crate::cameras::install(index.max(0) as usize) {
+            Ok(path) => {
+                load_calibration_and_update(&state_ref, &app_weak, path);
+            }
+            Err(error) => {
+                if let Some(app) = app_weak.upgrade() {
+                    let mut s = state_ref.borrow_mut();
+                    s.toasts.push(Severity::Error, "Camera not loaded", error);
+                    s.sync_toasts(&app);
+                }
+            }
+        },
+    );
+
     // ── Recent-files dialog callbacks ──
     //
     // Clicking an entry in the dialog is functionally equivalent to
@@ -4148,7 +4166,13 @@ fn main() -> anyhow::Result<()> {
             if app.get_export_audio_choice() as usize > count {
                 app.set_export_audio_choice(0);
             }
-            if let Some(model_path) = s.user_settings.ai_model_path.as_ref() {
+            if let Some(model_path) = s
+                .user_settings
+                .ai_model_path
+                .clone()
+                .filter(|path| path.exists())
+                .or_else(crate::cameras::bundled_model)
+            {
                 app.set_export_model_path(model_path.to_string_lossy().to_string().into());
             }
             let clip_secs = if s.playback.fps() > 0.0 {
@@ -4272,10 +4296,16 @@ fn main() -> anyhow::Result<()> {
             app.set_export_fov_wide(cfg.fov_wide);
             app.set_export_fov_default(cfg.fov_default);
             app.set_export_frame_all_margin(cfg.frame_all_margin_deg);
+            if name.as_str() == "calm" {
+                app.set_export_lookahead_secs(3.0);
+            }
         }
         #[cfg(not(feature = "autocam"))]
         let _ = (&app_weak, &name);
     });
+    app.set_export_panner_preset("calm".into());
+    app.invoke_apply_panner_preset("calm".into());
+    app.set_export_detection_interval(10);
 
     let app_weak = app.as_weak();
     let state_ref = Rc::clone(&state);

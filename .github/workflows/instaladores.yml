@@ -1,0 +1,144 @@
+name: Instaladores (DMG y EXE)
+
+on:
+  push:
+    branches: [instaladores]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  MODEL_URL: https://github.com/reco-project/video-stitcher/releases/download/v0.5.4/yolo26n.onnx
+
+jobs:
+  mac:
+    name: Mac ${{ matrix.nombre }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nombre: Intel, os: macos-15-intel, arch: x86_64, mm: osx-64 }
+          - { nombre: Apple, os: macos-15, arch: arm64, mm: osx-arm64 }
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '14.0'
+      CARGO_PROFILE_RELEASE_LTO: 'off'
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Bibliotecas
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 -o "$RUNNER_TEMP/micromamba" "https://github.com/mamba-org/micromamba-releases/releases/latest/download/micromamba-${{ matrix.mm }}"
+          chmod +x "$RUNNER_TEMP/micromamba"
+          extra=""; [ "${{ matrix.arch }}" = x86_64 ] && extra="onnxruntime-cpp=1.22.2"
+          MAMBA_ROOT_PREFIX="$RUNNER_TEMP/mamba" "$RUNNER_TEMP/micromamba" create -y -p "$RUNNER_TEMP/libs" --override-channels -c conda-forge ffmpeg=8 pkg-config $extra
+          if [ "${{ matrix.arch }}" = arm64 ]; then
+            python3 - <<'PY'
+          import hashlib, json, os, tarfile, urllib.request
+          item = json.load(open("scripts/macos-desktop.json"))["onnxruntime"]["arm64"]
+          data = urllib.request.urlopen(item["url"]).read()
+          assert hashlib.sha256(data).hexdigest() == item["sha256"]
+          path = os.environ["RUNNER_TEMP"] + "/ort.tgz"; open(path, "wb").write(data)
+          tarfile.open(path).extractall(os.environ["RUNNER_TEMP"] + "/ort", filter="data")
+          PY
+            ort=$(find "$RUNNER_TEMP/ort" -name 'libonnxruntime.*.dylib' -type f | head -1)
+          else
+            ort="$RUNNER_TEMP/libs/lib/libonnxruntime.dylib"
+            python3 empaquetado/intel_ort122.py
+          fi
+          test -e "$ort"
+          {
+            echo "ORT_LIB=$ort"
+            echo "PKG_CONFIG=$RUNNER_TEMP/libs/bin/pkg-config"
+            echo "PKG_CONFIG_PATH=$RUNNER_TEMP/libs/lib/pkgconfig"
+            echo "SDKROOT=$(xcrun --show-sdk-path)"
+            echo "BINDGEN_EXTRA_CLANG_ARGS=-isysroot $(xcrun --show-sdk-path)"
+            echo "LIBCLANG_PATH=$(dirname "$(xcrun --find clang)")/../lib"
+            echo "RUSTFLAGS=-C link-arg=-Wl,-rpath,@loader_path -C link-arg=-Wl,-headerpad_max_install_names"
+          } >> "$GITHUB_ENV"
+          curl -fL --retry 3 -o "$RUNNER_TEMP/yolo26n.onnx" "$MODEL_URL"
+      - run: rustup show
+      - uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        with:
+          key: instaladores-${{ matrix.arch }}
+      - name: Compilar
+        run: cargo build --release -p reco-gui --features load-dynamic
+      - name: Crear DMG
+        run: |
+          mkdir salida
+          bash empaquetado/mac_dmg.sh ${{ matrix.arch }} target/release/reco-gui "$RUNNER_TEMP/libs/lib" "$ORT_LIB" "$RUNNER_TEMP/yolo26n.onnx" "salida/Reco-Mac-${{ matrix.nombre }}.dmg"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: Reco-Mac-${{ matrix.nombre }}
+          path: salida/*.dmg
+          if-no-files-found: error
+
+  windows-sdk:
+    uses: ./.github/workflows/windows-sdk.yml
+
+  windows:
+    name: Windows
+    needs: windows-sdk
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_PROFILE_RELEASE_LTO: 'off'
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - run: rustup target add x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        with:
+          key: instaladores-windows
+      - uses: ./.github/actions/windows-desktop-sdk
+      - name: Compilar
+        run: cargo build --release --locked --target x86_64-pc-windows-msvc -p reco-gui --features load-dynamic
+      - name: Crear instalador
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python scripts/stage_windows_desktop.py "target/x86_64-pc-windows-msvc/release/reco-gui.exe" --sdk "$env:FFMPEG_DIR" --runtime-cache "$env:RUNNER_TEMP/windows-runtimes" --output reco-windows
+          if ($LASTEXITCODE -ne 0) { throw 'Fallo al empaquetar' }
+          New-Item -ItemType Directory reco-windows/models | Out-Null
+          Invoke-WebRequest $env:MODEL_URL -OutFile reco-windows/models/yolo26n.onnx
+          Copy-Item empaquetado/LEEME.txt reco-windows/
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; if ($LASTEXITCODE -ne 0) { throw 'Falta Inno Setup' } }
+          & $iscc empaquetado\reco.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Fallo el instalador' }
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: Reco-Windows
+          path: salida/*.exe
+          if-no-files-found: error
+
+  publicar:
+    name: Publicar descargas
+    needs: [mac, windows]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: 'Reco-*'
+          path: salida
+          merge-multiple: true
+      - name: Publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ls -la salida
+          gh release create "instaladores-${{ github.run_number }}" salida/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "Reco con cámaras incluidas (${{ github.run_number }})" \
+            --notes "Versión modificada de Reco con las cámaras Reolink Duo 2, Duo 3 y GoPro Max. No es una versión oficial. Licencia AGPL-3.0; el código es el de este mismo commit."

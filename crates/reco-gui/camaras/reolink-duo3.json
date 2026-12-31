@@ -1,0 +1,1 @@
+{"lenses": [{"width": 7680, "height": 2160, "fx": 7680.0, "fy": 2160.0, "cx": 3840.0, "cy": 1080.0, "distortion": [0.0, 0.0, 0.0, 0.0], "correction": 0.0}], "projection": {"type": "cylinder", "lon_min": -1.5707963267948966, "lon_max": 1.5707963267948966, "v_min": -0.44178646691106466, "v_max": 0.44178646691106466}, "framing": {}}

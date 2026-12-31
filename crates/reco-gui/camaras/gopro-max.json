@@ -1,0 +1,1 @@
+{"lenses": [{"width": 2240, "height": 896, "fx": 2240.0, "fy": 896.0, "cx": 1120.0, "cy": 448.0, "distortion": [0.0, 0.0, 0.0, 0.0], "correction": 0.0}], "projection": {"type": "equirectangular", "lon_min": -1.3089969389957472, "lon_max": 1.3089969389957472, "lat_min": -0.6638484476335573, "lat_max": 0.38334910356304014}, "framing": {}}

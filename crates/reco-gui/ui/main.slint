@@ -319,6 +319,8 @@ export component RecoApp inherits Window {
     callback disconnect-network();
     callback pick-right-video();
     callback pick-calibration();
+    // Built-in single-panorama calibrations, see cameras.rs for the order.
+    callback use-camera(int);
     callback auto-calibrate();
     callback cancel-calibration();
     callback review-calibration();
@@ -1084,6 +1086,23 @@ export component RecoApp inherits Window {
                                         enabled: !root.setup-locked;
                                         clicked => {
                                             root.pick-calibration();
+                                        }
+                                    }
+                                }
+
+                                Text {
+                                    text: "My camera";
+                                    color: Theme.text-body;
+                                    font-size: 12px;
+                                }
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    for name[index] in ["Duo 2", "Duo 3", "GoPro Max"]: Button {
+                                        text: name;
+                                        horizontal-stretch: 1;
+                                        enabled: !root.setup-locked;
+                                        clicked => {
+                                            root.use-camera(index);
                                         }
                                     }
                                 }
@@ -3307,8 +3326,8 @@ export component RecoApp inherits Window {
                                         }
 
                                         ComboBox {
-                                            model: ["broadcast", "action", "frame_all"];
-                                            current-index: root.export-panner-preset == "action" ? 1 : root.export-panner-preset == "frame_all" ? 2 : 0;
+                                            model: ["broadcast", "action", "frame_all", "calm"];
+                                            current-index: root.export-panner-preset == "action" ? 1 : root.export-panner-preset == "frame_all" ? 2 : root.export-panner-preset == "calm" ? 3 : 0;
                                             selected(v) => {
                                                 root.export-panner-preset = v;
                                                 root.apply-panner-preset(v);

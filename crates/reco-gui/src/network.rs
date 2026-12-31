@@ -142,10 +142,10 @@ fn parse(app: &RecoApp, cameras: usize) -> Result<SourceSpec, String> {
         RtspConfig {
             fps,
             synchronization: reco_io::frame_sync::Config {
-                wait_us: 150_000,
+                wait_us: 1_000_000,
                 skew_us: 30_000,
-                max_age_us: 350_000,
-                capacity: 4,
+                max_age_us: 2_000_000,
+                capacity: 20,
             },
             open_timeout: Duration::from_secs(10),
             read_timeout: Duration::from_secs(3),

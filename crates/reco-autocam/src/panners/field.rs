@@ -254,7 +254,7 @@ impl Default for FieldPannerConfig {
 }
 
 /// Names accepted by [`FieldPannerConfig::from_preset_name`].
-pub const PRESET_NAMES: &[&str] = &["broadcast", "action", "frame_all"];
+pub const PRESET_NAMES: &[&str] = &["broadcast", "action", "frame_all", "calm"];
 
 impl FieldPannerConfig {
     /// Calm, anticipatory broadcast framing - the validated default.
@@ -291,12 +291,28 @@ impl FieldPannerConfig {
         }
     }
 
+    /// Wide, horizontal-only follow that holds still unless the group really moves.
+    fn calm() -> Self {
+        Self {
+            cluster_mode: ClusterMode::TrimmedMean,
+            cluster_bandwidth_rad: 0.60,
+            dead_zone_rad: 0.35,
+            ball_weight: 0.0,
+            lock_pitch: true,
+            fov_tight: 40.0,
+            fov_default: 58.0,
+            fov_wide: 70.0,
+            ..Self::default()
+        }
+    }
+
     /// Resolve a [`PRESET_NAMES`] entry to its config (case-insensitive).
     pub fn from_preset_name(name: &str) -> Option<Self> {
         match name.to_ascii_lowercase().as_str() {
             "broadcast" => Some(Self::broadcast()),
             "action" => Some(Self::action()),
             "frame_all" => Some(Self::frame_all()),
+            "calm" => Some(Self::calm()),
             _ => None,
         }
     }
