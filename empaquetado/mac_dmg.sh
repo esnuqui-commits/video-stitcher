@@ -4,8 +4,14 @@ set -euo pipefail
 arch=$1 bin=$2 libs=$3 ort=$4 model=$5 out=$6
 work=$(mktemp -d); app="$work/dmg/Reco.app"; mkdir -p "$work/dmg" "$app/Contents/Resources/models"
 cp -L "$ort" "$work/libonnxruntime.dylib"
+inputs=("$bin" "$libs/../bin/ffmpeg" "$libs/../bin/ffprobe")
+# Microsoft's runtime only needs system libraries and has no room for new load commands: ship it as is.
+if otool -L "$ort" | tail -n +2 | grep -vE '^[[:space:]]*(/usr/lib/|/System/)' | grep -v libonnxruntime; then
+  inputs+=("$work/libonnxruntime.dylib")
+fi
 python3 scripts/bundle_macos.py --arch "$arch" --max-macos 15.0 --library-dir "$libs" --library-dir "$work" \
-  --output "$app/Contents/MacOS" "$bin" "$work/libonnxruntime.dylib" "$libs/../bin/ffmpeg" "$libs/../bin/ffprobe"
+  --output "$app/Contents/MacOS" "${inputs[@]}"
+[ -e "$app/Contents/MacOS/libonnxruntime.dylib" ] || cp "$work/libonnxruntime.dylib" "$app/Contents/MacOS/"
 mv "$app/Contents/MacOS/mach-o.json" "$app/Contents/Resources/"
 cp "$model" "$app/Contents/Resources/models/yolo26n.onnx"
 cp LICENSE THIRD_PARTY_NOTICES.md empaquetado/LEEME.txt "$app/Contents/Resources/"
