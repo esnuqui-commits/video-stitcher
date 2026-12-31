@@ -65,12 +65,12 @@ jobs:
         run: |
           mkdir salida
           bash empaquetado/mac_dmg.sh arm64 target/aarch64-apple-darwin/release/reco-gui "$RUNNER_TEMP/libs/lib" "$ORT_LIB" "$RUNNER_TEMP/yolo26n.onnx" salida/Reco-Mac-Apple.dmg
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: Reco-Mac-Apple
-          path: salida/*.dmg
-          if-no-files-found: error
       - name: Publicar
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload instaladores salida/* --repo "$GITHUB_REPOSITORY" --clobber
+        run: |
+          for i in 1 2 3 4 5; do
+            gh release upload instaladores salida/* --repo "$GITHUB_REPOSITORY" --clobber && exit 0
+            sleep 20
+          done
+          exit 1
