@@ -26,7 +26,7 @@ jobs:
       matrix:
         include:
           - { nombre: Intel, os: macos-15-intel, arch: x86_64, mm: osx-64 }
-          - { nombre: Apple, os: macos-15, arch: arm64, mm: osx-arm64 }
+          - { nombre: Apple, os: macos-latest, arch: arm64, mm: osx-arm64 }
     env:
       MACOSX_DEPLOYMENT_TARGET: '14.0'
       CARGO_PROFILE_RELEASE_LTO: 'off'

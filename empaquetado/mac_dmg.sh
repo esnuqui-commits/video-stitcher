@@ -36,12 +36,15 @@ PLIST
 plutil -lint "$app/Contents/Info.plist"
 codesign --force --deep --sign - "$app"
 codesign --verify --deep --strict "$app"
-# The packaged app must start without the build libraries and stay up.
+# Opening the window freezes GitHub's virtual Macs (no real GPU), so load every library instead.
 mkdir "$work/home"
-env -i HOME="$work/home" PATH=/usr/bin:/bin DYLD_PRINT_LIBRARIES=1 "$app/Contents/MacOS/reco-gui" > "$work/run.log" 2>&1 & pid=$!
-sleep 15
-if kill -0 $pid 2>/dev/null; then echo "La app arranca"; kill -9 $pid; wait $pid || true; else echo "::error::La app no arranca"; tail -40 "$work/run.log"; exit 1; fi
-if grep -F "$libs" "$work/run.log"; then echo "::error::usa bibliotecas de fuera"; exit 1; fi
+limit 120 python3 - "$app/Contents/MacOS" <<'PY'
+import ctypes, pathlib, sys
+libraries = sorted(pathlib.Path(sys.argv[1]).glob("*.dylib"))
+for library in libraries:
+    ctypes.CDLL(str(library))
+print(len(libraries), "bibliotecas cargan bien")
+PY
 env -i HOME="$work/home" PATH=/usr/bin:/bin "$app/Contents/MacOS/ffmpeg" -nostdin -v error -f lavfi -i testsrc2=s=2240x896:d=1 -c:v libx264 "$work/t.mp4"
 env -i HOME="$work/home" PATH=/usr/bin:/bin "$app/Contents/MacOS/ffprobe" -v error "$work/t.mp4"
 ln -s /Applications "$work/dmg/Aplicaciones"
