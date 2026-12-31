@@ -52,7 +52,7 @@ jobs:
           path = os.environ["RUNNER_TEMP"] + "/ort.tgz"; open(path, "wb").write(data)
           tarfile.open(path).extractall(os.environ["RUNNER_TEMP"] + "/ort", filter="data")
           PY
-            ort=$(find "$RUNNER_TEMP/ort" -name 'libonnxruntime.*.dylib' -type f | head -1)
+            ort=$(find "$RUNNER_TEMP/ort" -name 'libonnxruntime.*.dylib' -type f -not -path '*.dSYM/*' | head -1)
           else
             ort="$RUNNER_TEMP/libs/lib/libonnxruntime.dylib"
             python3 empaquetado/intel_ort122.py
