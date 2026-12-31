@@ -5,7 +5,7 @@ arch=$1 bin=$2 libs=$3 ort=$4 model=$5 out=$6
 work=$(mktemp -d); app="$work/dmg/Reco.app"; mkdir -p "$work/dmg" "$app/Contents/Resources/models"
 cp -L "$ort" "$work/libonnxruntime.dylib"
 python3 scripts/bundle_macos.py --arch "$arch" --max-macos 15.0 --library-dir "$libs" --library-dir "$work" \
-  --output "$app/Contents/MacOS" "$bin" "$work/libonnxruntime.dylib"
+  --output "$app/Contents/MacOS" "$bin" "$work/libonnxruntime.dylib" "$libs/../bin/ffmpeg" "$libs/../bin/ffprobe"
 mv "$app/Contents/MacOS/mach-o.json" "$app/Contents/Resources/"
 cp "$model" "$app/Contents/Resources/models/yolo26n.onnx"
 cp LICENSE THIRD_PARTY_NOTICES.md empaquetado/LEEME.txt "$app/Contents/Resources/"
@@ -34,6 +34,8 @@ env -i HOME="$work/home" PATH=/usr/bin:/bin DYLD_PRINT_LIBRARIES=1 "$app/Content
 sleep 15
 if kill -0 $pid 2>/dev/null; then echo "La app arranca"; kill $pid; else echo "::error::La app no arranca"; tail -40 "$work/run.log"; exit 1; fi
 if grep -F "$libs" "$work/run.log"; then echo "::error::usa bibliotecas de fuera"; exit 1; fi
+env -i HOME="$work/home" PATH=/usr/bin:/bin "$app/Contents/MacOS/ffmpeg" -v error -f lavfi -i testsrc2=s=2240x896:d=1 -c:v libx264 "$work/t.mp4"
+env -i HOME="$work/home" PATH=/usr/bin:/bin "$app/Contents/MacOS/ffprobe" -v error "$work/t.mp4"
 ln -s /Applications "$work/dmg/Aplicaciones"
 cp empaquetado/LEEME.txt "$work/dmg/LEEME.txt"
 for i in 1 2 3; do hdiutil create -volname Reco -srcfolder "$work/dmg" -ov -format UDZO "$out" && break || sleep 10; done

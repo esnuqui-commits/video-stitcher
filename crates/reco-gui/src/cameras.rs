@@ -15,6 +15,9 @@ const CAMERAS: [(&str, &str); 3] = [
     ("GoPro Max.json", include_str!("../camaras/gopro-max.json")),
 ];
 
+/// UI index of the GoPro Max, used after preparing its video.
+pub(crate) const GOPRO_MAX: i32 = 2;
+
 /// Write a fresh copy of a built-in calibration to the user data folder and return its path.
 ///
 /// Rewritten on every selection so a corner edit saved for one venue never leaks into the next.

@@ -321,6 +321,13 @@ export component RecoApp inherits Window {
     callback pick-calibration();
     // Built-in single-panorama calibrations, see cameras.rs for the order.
     callback use-camera(int);
+    // GoPro Max 360 export -> court panorama, see gopro.rs.
+    in-out property <bool> gopro-busy: false;
+    in-out property <float> gopro-progress: 0.0;
+    callback prepare-gopro();
+    callback cancel-gopro();
+    callback gopro-ready(string);
+    callback gopro-failed(string);
     callback auto-calibrate();
     callback cancel-calibration();
     callback review-calibration();
@@ -440,7 +447,7 @@ export component RecoApp inherits Window {
     in-out property <bool> inspector-open: true;
     in-out property <int> inspector-tab: 0;
     property <length> inspector-width: 320px;
-    property <bool> setup-locked: root.export-in-progress || root.recording || root.calibrating || root.field-editing || root.network-opening;
+    property <bool> setup-locked: root.export-in-progress || root.recording || root.calibrating || root.field-editing || root.network-opening || root.gopro-busy;
     changed files-loaded => {
         if !root.files-loaded {
             root.inspector-tab = 0;
@@ -959,6 +966,25 @@ export component RecoApp inherits Window {
                             }
                             if source-details.expanded: VerticalLayout {
                                 spacing: 10px;
+
+                        HorizontalLayout {
+                                    spacing: 6px;
+                                    Button {
+                                        text: root.gopro-busy ? "Preparing GoPro video… " + round(root.gopro-progress * 100) + "%" : "Open GoPro 360 video…";
+                                        horizontal-stretch: 1;
+                                        enabled: !root.setup-locked;
+                                        clicked => {
+                                            root.prepare-gopro();
+                                        }
+                                    }
+
+                                    if root.gopro-busy: Button {
+                                        text: "Cancel";
+                                        clicked => {
+                                            root.cancel-gopro();
+                                        }
+                                    }
+                                }
 
                         // Left video section
                         HorizontalLayout {

@@ -17,6 +17,7 @@ mod cameras;
 mod coverage_worker;
 mod export;
 mod field_editor;
+mod gopro;
 mod logging;
 mod network;
 mod playback;
@@ -3055,6 +3056,82 @@ fn main() -> anyhow::Result<()> {
             }
         },
     );
+
+    // ── GoPro Max: prepare a 360 export, then open it with the built-in calibration ──
+    let gopro_cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let app_weak = app.as_weak();
+    let state_ref = Rc::clone(&state);
+    let cancel = std::sync::Arc::clone(&gopro_cancel);
+    app.on_prepare_gopro(move || {
+        let cancel = std::sync::Arc::clone(&cancel);
+        begin_file_dialog(
+            &state_ref,
+            &app_weak,
+            || {
+                let task = rfd::AsyncFileDialog::new()
+                    .set_title("Select the GoPro 360 video")
+                    .add_filter("Video", &["mp4", "MP4", "mov", "MOV"])
+                    .pick_file();
+                async move { task.await.map(file_handle_to_path) }
+            },
+            move |path, _, app_weak| {
+                let Some(app) = app_weak.upgrade() else {
+                    return;
+                };
+                cancel.store(false, std::sync::atomic::Ordering::Relaxed);
+                app.set_gopro_progress(0.0);
+                app.set_gopro_busy(true);
+                let weak = app_weak.clone();
+                std::thread::spawn(move || {
+                    let result = crate::gopro::prepare(&path, &cancel, |progress| {
+                        let _ =
+                            weak.upgrade_in_event_loop(move |app| app.set_gopro_progress(progress));
+                    });
+                    let _ = weak.upgrade_in_event_loop(move |app| {
+                        app.set_gopro_busy(false);
+                        match result {
+                            Ok(path) => {
+                                app.invoke_gopro_ready(path.to_string_lossy().to_string().into());
+                            }
+                            Err(error) => app.invoke_gopro_failed(error.into()),
+                        }
+                    });
+                });
+            },
+        );
+    });
+    app.on_cancel_gopro(move || {
+        gopro_cancel.store(true, std::sync::atomic::Ordering::Relaxed);
+    });
+    let app_weak = app.as_weak();
+    let state_ref = Rc::clone(&state);
+    app.on_gopro_ready(move |path| {
+        let path = PathBuf::from(path.as_str());
+        let label = display_name(&path);
+        let input = reco_io::FileInput::single(path);
+        let Some(app) = app_weak.upgrade() else {
+            return;
+        };
+        state_ref
+            .borrow_mut()
+            .select_video_input(Some(&app), true, input, label);
+        // Loading the matching calibration also opens the preview.
+        app.invoke_use_camera(crate::cameras::GOPRO_MAX);
+        sync_segments(&state_ref.borrow(), &app);
+    });
+    let app_weak = app.as_weak();
+    let state_ref = Rc::clone(&state);
+    app.on_gopro_failed(move |error| {
+        if let Some(app) = app_weak.upgrade() {
+            let mut s = state_ref.borrow_mut();
+            s.toasts.push(
+                Severity::Error,
+                "GoPro video not prepared",
+                error.to_string(),
+            );
+            s.sync_toasts(&app);
+        }
+    });
 
     // ── Recent-files dialog callbacks ──
     //
