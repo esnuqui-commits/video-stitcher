@@ -1,6 +1,8 @@
 #!/bin/bash
 # Build Reco.app and a DMG. Usage: mac_dmg.sh <arm64|x86_64> <reco-gui> <library dir> <libonnxruntime.dylib> <model> <output.dmg>
 set -euo pipefail
+PS4='+ $(date +%T) '; set -x
+limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }  # macOS has no timeout(1)
 arch=$1 bin=$2 libs=$3 ort=$4 model=$5 out=$6
 work=$(mktemp -d); app="$work/dmg/Reco.app"; mkdir -p "$work/dmg" "$app/Contents/Resources/models"
 cp -L "$ort" "$work/libonnxruntime.dylib"
@@ -38,11 +40,11 @@ codesign --verify --deep --strict "$app"
 mkdir "$work/home"
 env -i HOME="$work/home" PATH=/usr/bin:/bin DYLD_PRINT_LIBRARIES=1 "$app/Contents/MacOS/reco-gui" > "$work/run.log" 2>&1 & pid=$!
 sleep 15
-if kill -0 $pid 2>/dev/null; then echo "La app arranca"; kill $pid; else echo "::error::La app no arranca"; tail -40 "$work/run.log"; exit 1; fi
+if kill -0 $pid 2>/dev/null; then echo "La app arranca"; kill -9 $pid; wait $pid || true; else echo "::error::La app no arranca"; tail -40 "$work/run.log"; exit 1; fi
 if grep -F "$libs" "$work/run.log"; then echo "::error::usa bibliotecas de fuera"; exit 1; fi
-env -i HOME="$work/home" PATH=/usr/bin:/bin "$app/Contents/MacOS/ffmpeg" -v error -f lavfi -i testsrc2=s=2240x896:d=1 -c:v libx264 "$work/t.mp4"
+env -i HOME="$work/home" PATH=/usr/bin:/bin "$app/Contents/MacOS/ffmpeg" -nostdin -v error -f lavfi -i testsrc2=s=2240x896:d=1 -c:v libx264 "$work/t.mp4"
 env -i HOME="$work/home" PATH=/usr/bin:/bin "$app/Contents/MacOS/ffprobe" -v error "$work/t.mp4"
 ln -s /Applications "$work/dmg/Aplicaciones"
 cp empaquetado/LEEME.txt "$work/dmg/LEEME.txt"
-for i in 1 2 3; do hdiutil create -volname Reco -srcfolder "$work/dmg" -ov -format UDZO "$out" && break || sleep 10; done
+for i in 1 2 3; do limit 240 hdiutil create -volname Reco -srcfolder "$work/dmg" -ov -format UDZO "$out" && break || sleep 10; done
 test -s "$out"

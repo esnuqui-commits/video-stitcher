@@ -6,7 +6,11 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: instaladores
+  cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: always
@@ -68,9 +72,11 @@ jobs:
       - uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
         with:
           key: instaladores-${{ matrix.arch }}
+          cache-on-failure: true
       - name: Compilar
         run: cargo build --release -p reco-gui --features load-dynamic
       - name: Crear DMG
+        timeout-minutes: 20
         run: |
           mkdir salida
           bash empaquetado/mac_dmg.sh ${{ matrix.arch }} target/release/reco-gui "$RUNNER_TEMP/libs/lib" "$ORT_LIB" "$RUNNER_TEMP/yolo26n.onnx" "salida/Reco-Mac-${{ matrix.nombre }}.dmg"
@@ -79,6 +85,16 @@ jobs:
           name: Reco-Mac-${{ matrix.nombre }}
           path: salida/*.dmg
           if-no-files-found: error
+      - name: Publicar
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view instaladores --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create instaladores --repo "$GITHUB_REPOSITORY" --target instaladores --prerelease \
+              --title "Reco con cámaras incluidas" \
+              --notes "Versión modificada de Reco con las cámaras Reolink Duo 2, Duo 3 y GoPro Max. No es una versión oficial. Licencia AGPL-3.0; código en la rama instaladores." || true
+          gh release upload instaladores salida/* --repo "$GITHUB_REPOSITORY" --clobber
 
   windows:
     name: Windows
@@ -94,6 +110,7 @@ jobs:
       - uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
         with:
           key: instaladores-windows
+          cache-on-failure: true
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
@@ -140,26 +157,13 @@ jobs:
           name: Reco-Windows
           path: salida/*.exe
           if-no-files-found: error
-
-  publicar:
-    name: Publicar descargas
-    needs: [mac, windows]
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: 'Reco-*'
-          path: salida
-          merge-multiple: true
       - name: Publicar
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          set -euo pipefail
-          ls -la salida
-          gh release create "instaladores-${{ github.run_number }}" salida/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-            --title "Reco con cámaras incluidas (${{ github.run_number }})" \
-            --notes "Versión modificada de Reco con las cámaras Reolink Duo 2, Duo 3 y GoPro Max. No es una versión oficial. Licencia AGPL-3.0; el código es el de este mismo commit."
+          gh release view instaladores --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create instaladores --repo "$GITHUB_REPOSITORY" --target instaladores --prerelease \
+              --title "Reco con cámaras incluidas" \
+              --notes "Versión modificada de Reco con las cámaras Reolink Duo 2, Duo 3 y GoPro Max. No es una versión oficial. Licencia AGPL-3.0; código en la rama instaladores." || true
+          gh release upload instaladores salida/* --repo "$GITHUB_REPOSITORY" --clobber
