@@ -15,12 +15,10 @@ pub(super) struct FieldEditor {
 
 impl FieldEditor {
     fn region(&self) -> Result<FieldCorners, String> {
-        let corners = self.corners.as_slice().try_into().map_err(|_| {
-            format!(
-                "Select {} more corners around the field",
-                4 - self.corners.len()
-            )
-        })?;
+        let corners =
+            self.corners.as_slice().try_into().map_err(|_| {
+                format!("Marca {} esquinas más de la pista", 4 - self.corners.len())
+            })?;
         let roi = FieldCorners { corners };
         let mut cal = self.bookmark.calibration.clone();
         cal.field_corners = Some(roi.clone());
@@ -70,7 +68,7 @@ pub(super) fn sync(state: &mut AppState, app: &RecoApp) {
         region
             .as_ref()
             .map_or_else(String::new, |result| match result {
-                Ok(_) => "Drag corners to adjust. Drag elsewhere to pan; scroll to zoom.".into(),
+                Ok(_) => "Arrastra las esquinas para ajustarlas. Arrastra fuera de ellas para moverte; rueda para el zoom.".into(),
                 Err(error) => error.clone(),
             })
             .into(),
@@ -198,7 +196,7 @@ pub(super) fn install(app: &RecoApp, state: &Rc<RefCell<AppState>>) {
             let placed = editor.place(view, index, [f64::from(x), f64::from(y)]);
             sync(&mut state, &app);
             if !placed {
-                app.set_field_message("Choose a point on the visible source image".into());
+                app.set_field_message("Elige un punto dentro de la imagen".into());
             }
         }
     });

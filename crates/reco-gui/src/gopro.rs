@@ -45,9 +45,9 @@ fn probe(video: &Path) -> Result<(f64, f64, f64), String> {
         .args(["-of", "json"])
         .arg(video)
         .output()
-        .map_err(|e| format!("Cannot start ffprobe: {e}"))?;
+        .map_err(|e| format!("No se pudo abrir ffprobe: {e}"))?;
     let json: serde_json::Value = serde_json::from_slice(&output.stdout)
-        .map_err(|_| "This file is not a readable video".to_string())?;
+        .map_err(|_| "Este archivo no es un vídeo que se pueda leer".to_string())?;
     let stream = &json["streams"][0];
     let duration = json["format"]["duration"]
         .as_str()
@@ -58,7 +58,7 @@ fn probe(video: &Path) -> Result<(f64, f64, f64), String> {
         duration,
     ) {
         (Some(w), Some(h), Some(d)) => Ok((w, h, d)),
-        _ => Err("This file is not a readable video".into()),
+        _ => Err("Este archivo no es un vídeo que se pueda leer".into()),
     }
 }
 
@@ -178,7 +178,7 @@ fn measure(
         }
     });
     if cancel.load(Ordering::Relaxed) {
-        return Err("Cancelled".into());
+        return Err("Cancelado".into());
     }
     let mut frames = frames.into_inner().unwrap_or_else(|e| e.into_inner());
     while frames.len() > 1 && frames.last().is_some_and(Option::is_none) {
@@ -187,7 +187,7 @@ fn measure(
     frames
         .into_iter()
         .collect::<Option<_>>()
-        .ok_or("Some parts of the video could not be read".into())
+        .ok_or("No se han podido leer partes del vídeo".into())
 }
 
 struct Clip<'a> {
@@ -220,7 +220,7 @@ pub(crate) fn prepare(
             return Err(named(
                 video,
                 format!(
-                    "this video is {width}x{height}. Export it from GoPro Player as 360 / equirectangular (twice as wide as tall)."
+                    "este vídeo es de {width}x{height}. Expórtalo con GoPro Player como 360 / equirectangular (el doble de ancho que de alto)."
                 ),
             ));
         }
@@ -228,7 +228,7 @@ pub(crate) fn prepare(
             return Err(named(
                 video,
                 format!(
-                    "this video is {width}x{height}. Export it from GoPro Player at 5376x2688."
+                    "este vídeo es de {width}x{height}. Expórtalo con GoPro Player a 5376x2688."
                 ),
             ));
         }
@@ -318,9 +318,9 @@ fn render(clip: &Clip, cancel: &AtomicBool, progress: &impl Fn(f32)) -> Result<P
     let partial = folder.join(format!("{stem} - campo.partial.mp4"));
     // A relative name keeps drive letters and spaces out of the filter syntax.
     let scratch = std::env::temp_dir().join(format!("reco-gopro-{}", uuid::Uuid::new_v4()));
-    std::fs::create_dir_all(&scratch).map_err(|e| format!("Cannot create {scratch:?}: {e}"))?;
+    std::fs::create_dir_all(&scratch).map_err(|e| format!("No se pudo crear {scratch:?}: {e}"))?;
     let result = std::fs::write(scratch.join("c.txt"), commands)
-        .map_err(|e| format!("Cannot write crop commands: {e}"))
+        .map_err(|e| format!("No se pudo guardar el recorte: {e}"))
         .and_then(|()| {
             // `hpos` rolls right, so undo a rightward offset with its complement.
             // Rolling first keeps the crop inside the frame whatever the offset.
@@ -348,7 +348,7 @@ fn render(clip: &Clip, cancel: &AtomicBool, progress: &impl Fn(f32)) -> Result<P
                     Err(e) => error = e,
                 }
                 if cancel.load(Ordering::Relaxed) {
-                    return Err("Cancelled".into());
+                    return Err("Cancelado".into());
                 }
                 log::warn!("GoPro conversion attempt failed: {error}");
             }
@@ -359,7 +359,8 @@ fn render(clip: &Clip, cancel: &AtomicBool, progress: &impl Fn(f32)) -> Result<P
         let _ = std::fs::remove_file(&partial);
         return Err(error);
     }
-    std::fs::rename(&partial, &output).map_err(|e| format!("Cannot save {output:?}: {e}"))?;
+    std::fs::rename(&partial, &output)
+        .map_err(|e| format!("No se pudo guardar {output:?}: {e}"))?;
     Ok(output)
 }
 
@@ -403,7 +404,7 @@ fn convert(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| format!("Cannot start ffmpeg: {e}"))?;
+        .map_err(|e| format!("No se pudo abrir ffmpeg: {e}"))?;
     let stderr = child.stderr.take();
     let errors = std::thread::spawn(move || {
         let mut text = Vec::new();
@@ -433,7 +434,7 @@ fn convert(
         Err(errors
             .lines()
             .last()
-            .unwrap_or("The conversion failed")
+            .unwrap_or("Ha fallado la conversión")
             .to_string())
     }
 }

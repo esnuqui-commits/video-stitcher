@@ -157,7 +157,7 @@ fn reviewable_calibration_does_not_replace_or_save_the_current_document() {
         app.get_status_text()
     );
     let toast = app.get_toasts().row_data(0).expect("review warning toast");
-    assert_eq!(toast.title, "Calibration needs review");
+    assert_eq!(toast.title, "Revisa la calibración");
     assert_eq!(toast.body, review_summary);
     let (_, snapshot) = state.review_calibration.as_ref().unwrap();
     assert!(snapshot.matches(&state));
@@ -320,7 +320,7 @@ fn rejected_document_load_preserves_accepted_state_and_pending_calibration() {
     assert!(!load_calibration_and_update(&state, &app.as_weak(), path));
     assert_eq!(
         app.get_toasts().row_data(0).unwrap().title,
-        "Calibration unchanged"
+        "La calibración no ha cambiado"
     );
 }
 
@@ -728,7 +728,7 @@ fn explicit_calibration_cancellation_keeps_the_current_preview() {
     state.cancel_calibration();
     assert!(!state.poll_calibration(&app.as_weak()));
     assert!(app.get_calibrating());
-    assert_eq!(app.get_calibration_step(), "Stopping…");
+    assert_eq!(app.get_calibration_step(), "Parando…");
     sender
         .send(Err(reco_calibrate::video::CalibrateVideosError::Cancelled))
         .unwrap();
@@ -736,7 +736,7 @@ fn explicit_calibration_cancellation_keeps_the_current_preview() {
     assert!(!app.get_calibrating());
     assert!(app.get_files_loaded());
     assert_eq!(state.calibration, Some(calibration()));
-    assert_eq!(app.get_status_text(), "Calibration cancelled");
+    assert_eq!(app.get_status_text(), "Calibración cancelada");
     assert_eq!(app.get_toasts().row_count(), 0);
 }
 
@@ -955,7 +955,7 @@ fn failed_automatic_save_keeps_the_new_document_dirty_and_does_not_target_the_ol
     assert!(
         app.get_toasts()
             .iter()
-            .any(|toast| toast.title == "Calibration not saved")
+            .any(|toast| toast.title == "Calibración sin guardar")
     );
     std::fs::remove_dir(&destination).unwrap();
     state.save_calibration().unwrap();
@@ -1255,7 +1255,7 @@ fn exercise_pending_framing(state: &mut AppState, app: &RecoApp) {
         &edited
     );
     assert_eq!(app.get_lens_left_cx(), 1e9_f32);
-    assert_eq!(app.get_status_text(), "Calibration updated");
+    assert_eq!(app.get_status_text(), "Calibración actualizada");
     state.use_constrained_look = true;
     assert!(
         state.clamp_targets(),
@@ -1467,7 +1467,7 @@ fn seam_offset_edits_persist_and_reset_while_show_seam_line_stays_transient() {
     let three_path = dir.path().join("three_stream.json");
     three_cal.to_file(&three_path).unwrap();
     let err = state.load_calibration(three_path).unwrap_err();
-    assert!(err.contains("3 cameras"), "unexpected error: {err}");
+    assert!(err.contains("3 cámaras"), "unexpected error: {err}");
 
     // Switching to mono Cylinder clears seam controls and debug overlay.
     state.calibration = Some(Calibration::new(
@@ -1593,7 +1593,7 @@ fn init_preview_preserves_existing_bridge_on_prevalidation_failure() {
     state.left_input = Some(reco_io::FileInput::single(PathBuf::from("missing.mp4")));
     assert_eq!(
         state.init_preview(&valid, None).unwrap_err(),
-        "GPU preview unavailable"
+        "Vista previa no disponible"
     );
     assert!(state.bridge.is_some());
     assert!(!finished.load(Ordering::Relaxed));
@@ -1731,7 +1731,7 @@ fn init_preview_drops_previous_bridge_before_opening_replacement_and_syncs_ui() 
     assert!(
         app.get_toasts()
             .iter()
-            .any(|toast| toast.title == "Calibration unchanged")
+            .any(|toast| toast.title == "La calibración no ha cambiado")
     );
 
     // Same clean UI sync when post-calibration init fails after teardown.
@@ -1765,7 +1765,7 @@ fn init_preview_drops_previous_bridge_before_opening_replacement_and_syncs_ui() 
     assert!(!app.get_files_loaded());
     assert!(!app.get_recording());
     assert_eq!(app.get_preview_frame().size().width, 0);
-    assert_eq!(app.get_status_text(), "Post-calibration init failed");
+    assert_eq!(app.get_status_text(), "No se pudo iniciar tras calibrar");
 }
 
 #[test]
@@ -2451,7 +2451,7 @@ fn failed_coverage_suppresses_recording_delivery_while_keeping_preview_editable(
             );
         } else {
             assert!(
-                matches!(stop_res, Some(Err(ref msg)) if msg.contains("No frames")),
+                matches!(stop_res, Some(Err(ref msg)) if msg.contains("ningún fotograma")),
                 "0-frame stop must return an error, got {stop_res:?}"
             );
         }
@@ -2512,9 +2512,9 @@ fn reset_view_reclamps_before_trailing_recording_frame_and_start_stop_guards_hol
     }));
     let err = state
         .start_recording("h264", "fast")
-        .expect_err("start_recording must fail when constrained coverage is unavailable");
+        .expect_err("start_recording must fail when constrained limitar is unavailable");
     assert!(
-        err.contains("Coverage"),
+        err.contains("no permite limitar"),
         "expected coverage error from start_recording, got: {err}"
     );
     assert!(!state.is_recording());
@@ -2538,7 +2538,7 @@ fn reset_view_reclamps_before_trailing_recording_frame_and_start_stop_guards_hol
         .expect("active recording must return stop result");
     let zero_err = stop_zero.expect_err("0-frame recording must not report success");
     assert!(
-        zero_err.contains("No frames"),
+        zero_err.contains("ningún fotograma"),
         "expected 0-frame error, got: {zero_err}"
     );
     assert!(
@@ -2557,7 +2557,7 @@ fn reset_view_reclamps_before_trailing_recording_frame_and_start_stop_guards_hol
         .stop_recording()
         .expect("stop_recording must return result");
     assert!(
-        matches!(unowned_stop, Err(ref msg) if msg.contains("No frames")),
+        matches!(unowned_stop, Err(ref msg) if msg.contains("ningún fotograma")),
         "expected 0-frame error, got {unowned_stop:?}"
     );
     assert_eq!(
@@ -3135,7 +3135,8 @@ fn paused_coverage_worker_panic_retries_once_then_surfaces_persistent_error() {
     state.sync_coverage_status(&app);
     state.sync_toasts_if_dirty(&app);
     assert!(
-        app.get_status_text().contains("Coverage unavailable"),
+        app.get_status_text()
+            .contains("Límites de imagen no disponibles"),
         "persistent status bar must report worker failure: {}",
         app.get_status_text()
     );
@@ -3143,7 +3144,7 @@ fn paused_coverage_worker_panic_retries_once_then_surfaces_persistent_error() {
         .get_toasts()
         .row_data(0)
         .expect("error toast must be published on repeated worker panic");
-    assert_eq!(toast.title, "Coverage unavailable");
+    assert_eq!(toast.title, "Límites de imagen no disponibles");
     assert_eq!(toast.severity, "error");
 
     // Part C: Subsequent resize recovery clears the worker-owned status message.

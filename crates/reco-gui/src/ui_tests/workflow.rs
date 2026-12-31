@@ -34,14 +34,16 @@ fn setup_and_output_states_fit_small_and_normal_windows() {
                     app.set_files_loaded(true);
                     app.set_status_text("Preview ready".into());
                 } else {
-                    app.set_status_text("Open video files or connect live cameras to begin".into());
+                    app.set_status_text(
+                        "Abre vídeos o conecta cámaras en directo para empezar".into(),
+                    );
                 }
                 if scene == "corners" {
                     app.set_field_editing(true);
                     app.set_field_corner_count(4);
                     app.set_field_can_apply(true);
                     app.set_field_message(
-                        "Drag corners to adjust. Drag elsewhere to pan; scroll to zoom.".into(),
+                        "Arrastra las esquinas para ajustarlas. Arrastra fuera de ellas para moverte; rueda para el zoom.".into(),
                     );
                 }
                 if scene.starts_with("live") {
@@ -97,7 +99,7 @@ fn corner_actions_stay_reachable_and_adjust_cannot_hide_them() {
     app.set_files_loaded(true);
     app.set_field_editing(true);
     app.set_field_corner_count(4);
-    app.set_field_message("Drag corners to adjust. Drag elsewhere to pan; scroll to zoom.".into());
+    app.set_field_message("Arrastra las esquinas para ajustarlas. Arrastra fuera de ellas para moverte; rueda para el zoom.".into());
     let applied = Counter::default();
     let cancelled = Counter::default();
     let apply = applied.clone();
@@ -165,7 +167,7 @@ fn selected_files_can_be_inspected_but_not_changed_during_active_work() {
         app.set_network_opening(busy == 4);
         draw(&window, 720, 600);
         let before = removals.get();
-        click(&app, 671.0, 271.0);
+        click(&app, 670.0, 315.0);
         assert_eq!(removals.get() - before, usize::from(busy == 0));
     }
     assert_eq!(app.get_left_segments().row_data(0).unwrap(), "left.mp4");
@@ -189,4 +191,59 @@ fn live_workspace_opens_file_selection_without_discarding_the_connection() {
     assert_eq!(picks.get(), 1);
     assert!(app.get_network_active());
     assert!(app.get_files_loaded());
+}
+
+/// Every window in Spanish, for reading by eye with `RECO_GUI_TEST_ARTIFACT_DIR`.
+#[test]
+fn spanish_windows_render() {
+    let (app, window) = workspace();
+    let shot = |name: &str| {
+        let pixels = draw(&window, 1280, 1000);
+        retain_screenshot(&format!("es-{name}"), &pixels, 1280, 1000);
+    };
+    shot("inicio");
+    app.set_gopro_busy(true);
+    app.set_gopro_progress(0.42);
+    shot("gopro");
+    app.set_gopro_busy(false);
+    app.set_files_loaded(true);
+    select_files(&app);
+    app.set_calibration_path("Reolink Duo 2.json".into());
+    app.set_inspector_tab(1);
+    shot("ajustar");
+    app.set_inspector_tab(0);
+    app.set_prefs_dialog_open(true);
+    shot("preferencias");
+    app.set_prefs_dialog_open(false);
+    app.set_shortcuts_dialog_open(true);
+    shot("ayuda");
+    app.set_shortcuts_dialog_open(false);
+    app.set_bug_dialog_open(true);
+    shot("informe");
+    app.set_bug_dialog_open(false);
+    app.set_recent_dialog_open(true);
+    shot("recientes");
+    app.set_recent_dialog_open(false);
+    app.set_lens_picker_open(true);
+    shot("lentes");
+    app.set_lens_picker_open(false);
+    app.set_network_dialog_open(true);
+    shot("directo");
+    app.set_network_dialog_open(false);
+    app.set_ai_available(true);
+    app.set_export_autocam_enabled(true);
+    app.set_export_panner_preset("calm".into());
+    app.set_export_quality("high".into());
+    app.set_clip_duration_secs(120.0);
+    app.set_export_end_secs(120.0);
+    app.set_export_dialog_open(true);
+    shot("exportar");
+    for y in [300.0, 300.0, 300.0, 300.0, 300.0, 300.0] {
+        app.window().dispatch_event(WindowEvent::PointerScrolled {
+            position: slint::LogicalPosition::new(640.0, y),
+            delta_x: 0.0,
+            delta_y: -150.0,
+        });
+    }
+    shot("exportar-abajo");
 }

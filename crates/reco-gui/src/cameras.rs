@@ -22,12 +22,13 @@ pub(crate) const GOPRO_MAX: i32 = 2;
 ///
 /// Rewritten on every selection so a corner edit saved for one venue never leaks into the next.
 pub(crate) fn install(index: usize) -> Result<PathBuf, String> {
-    let (name, json) = CAMERAS.get(index).ok_or("Unknown camera")?;
-    let dirs = directories::ProjectDirs::from("", "", "reco").ok_or("No user data folder")?;
+    let (name, json) = CAMERAS.get(index).ok_or("Cámara desconocida")?;
+    let dirs = directories::ProjectDirs::from("", "", "reco")
+        .ok_or("No hay carpeta de datos del usuario")?;
     let folder = dirs.data_local_dir().join("cameras");
-    std::fs::create_dir_all(&folder).map_err(|e| format!("Cannot create {folder:?}: {e}"))?;
+    std::fs::create_dir_all(&folder).map_err(|e| format!("No se pudo crear {folder:?}: {e}"))?;
     let path = folder.join(name);
-    std::fs::write(&path, json).map_err(|e| format!("Cannot write {path:?}: {e}"))?;
+    std::fs::write(&path, json).map_err(|e| format!("No se pudo escribir {path:?}: {e}"))?;
     Ok(path)
 }
 

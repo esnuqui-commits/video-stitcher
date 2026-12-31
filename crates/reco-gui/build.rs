@@ -147,7 +147,10 @@ fn emit_macos_coreai_swift_rpath() {
 }
 
 fn main() {
-    let config = slint_build::CompilerConfiguration::new().with_style("fluent-dark".to_string());
+    let config = slint_build::CompilerConfiguration::new()
+        .with_style("fluent-dark".to_string())
+        .with_bundled_translations("lang");
+    println!("cargo:rerun-if-changed=lang");
     slint_build::compile_with_config("ui/main.slint", config).unwrap();
 
     emit_git_metadata();

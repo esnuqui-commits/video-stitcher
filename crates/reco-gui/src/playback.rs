@@ -758,7 +758,7 @@ mod tests {
         let state = Rc::new(RefCell::new(state));
         assert!(!crate::vsync_render_tick(&state, &app.as_weak()));
         assert!(!app.get_playing());
-        assert_eq!(app.get_status_text(), "Playback finished");
+        assert_eq!(app.get_status_text(), "Fin del vídeo");
         app.set_status_text("Updated calibration".into());
         assert!(!crate::vsync_render_tick(&state, &app.as_weak()));
         assert_eq!(app.get_status_text(), "Updated calibration");
@@ -795,7 +795,7 @@ mod tests {
         assert_eq!(state.playback.state(), PlayState::Finished);
         assert!(state.playback.frame_index() > 1);
         assert!(state.playback.decoded_selection().is_some());
-        assert_eq!(app.get_status_text(), "Playback finished");
+        assert_eq!(app.get_status_text(), "Fin del vídeo");
     }
 
     #[test]

@@ -1,16 +1,19 @@
-RECO - version modificada con camaras Reolink Duo 2, Reolink Duo 3 y GoPro Max
+﻿RECO - versión en español con cámaras Reolink Duo 2, Reolink Duo 3 y GoPro Max
 
 Mac: arrastra Reco a Aplicaciones. La primera vez, si el Mac la bloquea:
 Ajustes del Sistema > Privacidad y seguridad > "Abrir igualmente".
-Si pide acceso a la red local, pulsa Permitir (hace falta para la camara).
+Si pide acceso a la red local, pulsa Permitir (hace falta para la cámara).
 
-Windows: abre el instalador. Si sale el aviso azul: Mas informacion > Ejecutar de todas formas.
+Windows: abre el instalador. Si sale el aviso azul: Más información > Ejecutar de todas formas.
 
-Uso: carga el video (o Connect live), pulsa tu camara en "My camera" y marca la pista
-con "Set four corners".
-GoPro Max: pulsa "Open GoPro 360 videos..." y elige los MP4 360 (5376x2688) exportados con GoPro Player.
-Puedes elegir varios del mismo partido: la app los prepara, los une y los abre sola.
+Uso:
+1. En "Cámara izquierda" pulsa "Añadir" y elige todos los archivos del partido.
+   Con la GoPro Max usa "Abrir vídeos 360 de GoPro..." con los MP4 360 (5376x2688) de GoPro Player.
+2. En "Mi cámara" pulsa Duo 2 o Duo 3 (con la GoPro se elige sola).
+3. Pulsa "Marcar las cuatro esquinas" y marca la pista.
+4. Pulsa "Exportar...", elige resolución y archivo, y en "Seguimiento con IA" marca "Activar".
+5. Pulsa "Empezar a exportar".
 
 Programa original: https://github.com/reco-project/video-stitcher
-Codigo de esta version: https://github.com/esnuqui-commits/video-stitcher (rama instaladores)
-Licencia: AGPL-3.0. Sin garantia. No es una version oficial del proyecto Reco.
+Código de esta versión: https://github.com/esnuqui-commits/video-stitcher (rama instaladores)
+Licencia: AGPL-3.0. Sin garantía. No es una versión oficial del proyecto Reco.

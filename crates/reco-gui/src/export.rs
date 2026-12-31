@@ -98,7 +98,7 @@ impl StreamState {
         self.update(app);
         self.active = false;
         if self.monitor.get().is_none() && !app.get_export_stream_status().is_empty() {
-            app.set_export_stream_status("Stream: not started".into());
+            app.set_export_stream_status("Emisión: sin empezar".into());
             app.set_export_stream_failed(false);
         }
     }
@@ -106,21 +106,27 @@ impl StreamState {
 
 fn stream_status(status: &StreamStatus) -> (String, bool) {
     match status {
-        StreamStatus::Connecting => ("Stream: connecting…".into(), false),
+        StreamStatus::Connecting => ("Emisión: conectando…".into(), false),
         StreamStatus::Live => (
-            "Stream: live (check playback on your service)".into(),
+            "Emisión: en directo (compruébalo en tu canal)".into(),
             false,
         ),
         StreamStatus::Degraded { dropped_packets } => (
-            format!("Stream: degraded ({dropped_packets} packets dropped)"),
+            format!("Emisión: con cortes ({dropped_packets} paquetes perdidos)"),
             false,
         ),
         StreamStatus::Reconnecting { attempt, .. } => {
-            (format!("Stream: reconnecting (attempt {attempt})…"), false)
+            (format!("Emisión: reconectando (intento {attempt})…"), false)
         }
-        StreamStatus::Finished => ("Stream: finished".into(), false),
-        StreamStatus::Cancelled => ("Stream: stopped".into(), false),
-        StreamStatus::Failed(error) => (format!("Stream failed: {error}"), true),
+        StreamStatus::Finished => ("Emisión: terminada".into(), false),
+        StreamStatus::Cancelled => ("Emisión: parada".into(), false),
+        StreamStatus::Failed(error) => (
+            format!(
+                "Ha fallado la emisión: {}",
+                crate::es::text(&error.to_string())
+            ),
+            true,
+        ),
     }
 }
 
@@ -135,10 +141,10 @@ pub fn validate_stream(url: Option<&str>, codec: &str) -> Result<(), String> {
                 .bytes()
                 .any(|b| b.is_ascii_control() || b.is_ascii_whitespace())
         {
-            return Err("Enter a complete RTMP or RTMPS publishing URL.".into());
+            return Err("Escribe la dirección RTMP o RTMPS completa.".into());
         }
         if codec != "h264" {
-            return Err("Recording and streaming share one encode; select H.264 to stream.".into());
+            return Err("Para emitir, elige el códec H.264.".into());
         }
     }
     Ok(())
@@ -416,7 +422,7 @@ pub fn run_export(
     #[cfg(not(feature = "autocam"))]
     if autocam_active {
         return ExportOutcome::Failed(reco_io::StitchError::Other(
-            "AI tracking is unavailable in this build".into(),
+            "Esta versión no tiene seguimiento con IA".into(),
         ));
     }
 
@@ -430,9 +436,9 @@ pub fn run_export(
         return ExportOutcome::Failed(reco_io::StitchError::Other(error.to_string()));
     }
 
-    post_status("Opening encoder and decoders...".into());
+    post_status("Abriendo los vídeos...".into());
     if window.start() > 0.0 {
-        post_status(format!("Seeking to {:.0}s...", window.start()));
+        post_status(format!("Saltando a {:.0} s...", window.start()));
     }
 
     let progress_weak = app_weak.clone();
@@ -551,22 +557,24 @@ pub fn run_export(
                         let secs = remaining as u64 % 60;
                         match phase {
                             RunPhase::Analyze => {
-                                format!(" - ~{mins}:{secs:02} analysis remaining")
+                                format!(" - faltan ~{mins}:{secs:02} de análisis")
                             }
                             RunPhase::Standard | RunPhase::Render => {
-                                format!(" - ~{mins}:{secs:02} remaining")
+                                format!(" - faltan ~{mins}:{secs:02}")
                             }
                         }
                     } else {
                         String::new()
                     };
                     let label = match phase {
-                        RunPhase::Standard => format!("Frame {frames} ({fps:.0} fps){eta}"),
+                        RunPhase::Standard => format!("Fotograma {frames} ({fps:.0} fps){eta}"),
                         RunPhase::Analyze => {
-                            format!("Pass 1/2: Analyzing frame {frames} ({fps:.0} fps){eta}")
+                            format!(
+                                "Paso 1 de 2: analizando fotograma {frames} ({fps:.0} fps){eta}"
+                            )
                         }
                         RunPhase::Render => {
-                            format!("Pass 2/2: Rendering frame {frames} ({fps:.0} fps){eta}")
+                            format!("Paso 2 de 2: creando fotograma {frames} ({fps:.0} fps){eta}")
                         }
                     };
                     app.set_export_status_text(label.into());
@@ -577,7 +585,7 @@ pub fn run_export(
             let weak = finalizing_weak;
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(app) = weak.upgrade() {
-                    app.set_export_status_text("Finalizing output file...".into());
+                    app.set_export_status_text("Terminando el archivo...".into());
                 }
             });
         })),
@@ -641,17 +649,18 @@ pub fn run_export(
                     Ok(true) => {}
                     Ok(false) => {
                         return Err(reco_io::StitchError::Other(
-                            "AI tracking unavailable - build with --features tensorrt, or use CPU decode"
+                            "El seguimiento con IA no está disponible con esta configuración"
                                 .into(),
                         ));
                     }
                     Err(e) => {
                         return Err(reco_io::StitchError::Other(format!(
-                            "AI tracking failed: {e}"
+                            "Ha fallado el seguimiento con IA: {}",
+                            crate::es::text(&e.to_string())
                         )));
                     }
                 }
-                let banner = "AI tracking: active";
+                let banner = "Seguimiento con IA: activo";
                 log::info!("Export: {banner}");
                 let weak = status_weak.clone();
                 let _ = slint::invoke_from_event_loop(move || {
@@ -773,7 +782,7 @@ pub fn poll_export(rx: &std::sync::mpsc::Receiver<ExportOutcome>) -> Option<Expo
         Err(std::sync::mpsc::TryRecvError::Empty) => None,
         Err(std::sync::mpsc::TryRecvError::Disconnected) => Some(ExportOutcome::Failed(
             reco_io::stitch_job::StitchError::Other(
-                "Export worker stopped without a result".into(),
+                "La exportación se ha parado sin resultado".into(),
             ),
         )),
     }
@@ -879,7 +888,7 @@ mod tests {
         assert!(
             stream_status(&StreamStatus::Live)
                 .0
-                .contains("check playback")
+                .contains("compruébalo")
         );
         assert!(!stream_status(&StreamStatus::Degraded { dropped_packets: 4 }).1);
         assert!(

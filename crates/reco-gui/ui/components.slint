@@ -199,7 +199,7 @@ component ToastCard inherits Rectangle {
 
         Button {
             text: "×";
-            description: "Dismiss " + root.toast.title;
+            description: "Descartar " + root.toast.title;
             quiet: true;
             clicked => {
                 root.dismissed(root.toast.id);
@@ -334,7 +334,7 @@ export component SegmentList inherits Rectangle {
 
                 Button {
                     text: "×";
-                    description: "Remove " + seg;
+                    description: "Quitar " + seg;
                     quiet: true;
                     enabled: root.enabled;
                     clicked => {

@@ -107,7 +107,7 @@ impl ToastManager {
             id,
             severity,
             title: title.into(),
-            body: body.into(),
+            body: crate::es::text(&body.into()),
             expires_at: Instant::now() + ttl,
         };
         self.entries.push(entry);

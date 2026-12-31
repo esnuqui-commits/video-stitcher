@@ -220,7 +220,7 @@ fn calibration_action_cancels_then_waits_for_the_worker() {
     draw(&window, 1280, 820);
     click(&app, 1060.0, 260.0);
     assert_eq!(cancels.get(), 1);
-    app.set_calibration_step("Stopping…".into());
+    app.set_calibration_step("Parando…".into());
     draw(&window, 1280, 820);
     click(&app, 1060.0, 260.0);
     assert_eq!(starts.get(), 1);
@@ -242,7 +242,7 @@ fn error_toasts_are_visible_in_the_workspace_and_above_dialogs() {
                 super::Toast {
                     id: 7,
                     severity: "error".into(),
-                    title: "Export failed".into(),
+                    title: "Ha fallado la exportación".into(),
                     body: "The selected model could not be opened.".into(),
                 },
             ])));
@@ -293,7 +293,7 @@ fn error_toasts_are_visible_in_the_workspace_and_above_dialogs() {
     let mut toasts = super::toast::ToastManager::default();
     toasts.push(
         super::toast::Severity::Error,
-        "Export failed",
+        "Ha fallado la exportación",
         "Model unavailable",
     );
     super::toast::sync_to_ui(&toasts, &app);
@@ -344,9 +344,9 @@ fn field_setup_is_reachable_without_scrolling_and_gated_during_output() {
     app.set_calibration_path("pitch.json".into());
     let edits = Counter::default();
     app.on_edit_field(edits.handler());
-    let pixels = draw(&window, 800, 600);
-    retain_screenshot("field-setup", &pixels, 800, 600);
-    click(&app, 625.0, 468.0);
+    let pixels = draw(&window, 800, 700);
+    retain_screenshot("field-setup", &pixels, 800, 700);
+    click(&app, 625.0, 531.0);
     assert_eq!(edits.get(), 1);
     for (network, recording, exporting) in [
         (true, false, false),
@@ -356,8 +356,8 @@ fn field_setup_is_reachable_without_scrolling_and_gated_during_output() {
         app.set_network_active(network);
         app.set_recording(recording);
         app.set_export_in_progress(exporting);
-        draw(&window, 800, 600);
-        click(&app, 625.0, 468.0);
+        draw(&window, 800, 700);
+        click(&app, 625.0, 531.0);
         assert_eq!(edits.get(), 1);
     }
 }
@@ -835,7 +835,7 @@ fn preference_combobox_is_modal_and_cancel_keeps_live_recording_settings() {
     draw(&window, 1280, 820);
     app.set_prefs_dialog_open(true);
     draw(&window, 1280, 820);
-    click(&app, 525.0, 470.0);
+    click(&app, 525.0, 450.0);
     draw(&window, 1280, 820);
     key(&app, slint::platform::Key::DownArrow);
     key(&app, "\n");
@@ -908,7 +908,7 @@ fn processed_output_exposes_publishing_without_replacing_the_recording() {
     draw(&window, 800, 600);
     assert!(app.get_preview_area_height() > 350.0);
     app.set_export_in_progress(false);
-    app.set_status_text("Recording saved".into());
+    app.set_status_text("Grabación guardada".into());
     draw(&window, 800, 600);
     assert_eq!(
         app.get_export_stream_status(),
@@ -916,7 +916,7 @@ fn processed_output_exposes_publishing_without_replacing_the_recording() {
     );
     let mut state = crate::export::StreamState::default();
     state.finish(&app);
-    assert_eq!(app.get_export_stream_status(), "Stream: not started");
+    assert_eq!(app.get_export_stream_status(), "Emisión: sin empezar");
     assert!(!app.get_export_stream_failed());
 
     // Audio cleanup, live mute callbacks, and optional commentary path bind cleanly.
@@ -1069,8 +1069,8 @@ fn update_toolbar_button_replaces_auto_open_and_opens_release_on_click() {
     assert_eq!(app.get_update_tag(), "v0.99.0");
     assert_eq!(app.get_toasts().row_count(), 1);
     let toast = app.get_toasts().row_data(0).unwrap();
-    assert_eq!(toast.title, "Update available: v0.99.0");
-    assert!(toast.body.contains("Update available"));
+    assert_eq!(toast.title, "Hay una versión nueva de Reco: v0.99.0");
+    assert!(toast.body.contains("versión original"));
 
     // Subsequent poll ticks are idempotent once the pending tag is consumed.
     assert!(!super::apply_pending_update(&pending, &mut toasts, &app));
@@ -1083,7 +1083,7 @@ fn update_toolbar_button_replaces_auto_open_and_opens_release_on_click() {
     assert!(app.get_update_available());
 
     // Verify toolbar rendering and clickability at normal and minimum window widths.
-    for (i, (width, height, update_x)) in [(1280, 820, 1110.0), (720, 600, 560.0)]
+    for (i, (width, height, update_x)) in [(1280, 820, 1110.0), (720, 600, 520.0)]
         .into_iter()
         .enumerate()
     {
@@ -1091,6 +1091,7 @@ fn update_toolbar_button_replaces_auto_open_and_opens_release_on_click() {
         let without_button = draw(&window, width, height);
         app.set_update_available(true);
         let with_button = draw(&window, width, height);
+        retain_screenshot(&format!("update-{width}"), &with_button, width, height);
 
         let toolbar_pixels = (width * 62) as usize;
         let changed = without_button[..toolbar_pixels]

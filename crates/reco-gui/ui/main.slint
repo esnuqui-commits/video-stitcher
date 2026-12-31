@@ -25,7 +25,7 @@ export { Toast }
 export struct NetworkInputRow { url: string, offset: string }
 
 export component RecoApp inherits Window {
-    title: "Reco Video Stitcher";
+    title: "Reco";
     preferred-width: 1280px;
     preferred-height: 820px;
     min-width: 720px;
@@ -57,7 +57,7 @@ export component RecoApp inherits Window {
     in-out property <bool> network-opening: false;
     in-out property <bool> network-dialog-open: false;
     in-out property <[NetworkInputRow]> network-inputs;
-    in-out property <string> network-fps: "30";
+    in-out property <string> network-fps: "20";
     in-out property <string> network-message;
     in-out property <string> left-path: "";
     in-out property <string> right-path: "";
@@ -67,7 +67,7 @@ export component RecoApp inherits Window {
     in-out property <bool> has-two-cam-rig: true;
     in-out property <bool> lens-preview-available: true;
     in-out property <string> calibration-path: "";
-    in-out property <string> status-text: "Open video files or connect live cameras to begin";
+    in-out property <string> status-text: "Abre vídeos o conecta cámaras en directo para empezar";
     in-out property <float> progress: 0.0;
     in-out property <int> current-frame: 0;
     in-out property <int> total-frames: 0;
@@ -138,7 +138,7 @@ export component RecoApp inherits Window {
     in-out property <string> export-stream-url: "";
     in-out property <string> export-stream-status: "";
     in-out property <bool> export-stream-failed: false;
-    in-out property <[string]> export-audio-options: ["No source audio", "Camera 1"];
+    in-out property <[string]> export-audio-options: ["Sin audio original", "Cámara 1"];
     in-out property <int> export-audio-choice: 1;
     in-out property <bool> export-audio-cleanup: false;
     in-out property <bool> export-mute-local: false;
@@ -202,7 +202,7 @@ export component RecoApp inherits Window {
     // Compile-time AI capability summary. Seeded by Rust at startup
     // so the user can tell at-a-glance whether ball tracking will
     // actually work with their build (TensorRT, CUDA, CoreML, etc).
-    in-out property <string> ai-status: "AI: unknown";
+    in-out property <string> ai-status: "IA: desconocida";
     in-out property <bool> ai-available: false;
 
     in-out property <string> version: "";
@@ -600,7 +600,7 @@ export component RecoApp inherits Window {
                     }
 
                     Text {
-                        text: "VIDEO STITCHER";
+                        text: "CÁMARA PANORÁMICA";
                         visible: root.width > 1000px;
                         color: Theme.text-muted;
                         font-size: 12px;
@@ -619,14 +619,14 @@ export component RecoApp inherits Window {
                         max-width: 240px;
                     }
                     if root.cal-dirty || root.lens-dirty: Button {
-                        text: "Save calibration";
+                        text: "Guardar calibración";
                         enabled: !root.field-editing && !root.calibrating;
                         clicked => {
                             root.save-calibration();
                         }
                     }
                     Button {
-                        text: "Workspace";
+                        text: "Inicio";
                         quiet: true;
                         selected: root.inspector-open;
                         clicked => {
@@ -635,7 +635,7 @@ export component RecoApp inherits Window {
                     }
 
                     Button {
-                        text: "Help";
+                        text: "Ayuda";
                         quiet: true;
                         clicked => {
                             root.shortcuts-dialog-open = true;
@@ -643,7 +643,7 @@ export component RecoApp inherits Window {
                     }
 
                     Button {
-                        text: "Settings";
+                        text: "Ajustes";
                         quiet: true;
                         clicked => {
                             root.open-prefs-dialog();
@@ -654,16 +654,16 @@ export component RecoApp inherits Window {
                     // release; clicking opens the download page instead of
                     // auto-opening a browser tab unasked.
                     if root.update-available && root.update-tag != "": Button {
-                        text: "Update (" + root.update-tag + ")";
-                        description: "Open download page for update " + root.update-tag;
+                        text: "Nueva (" + root.update-tag + ")";
+                        description: "Abrir la página de descarga de la versión " + root.update-tag;
                         clicked => {
                             root.open-update-page();
                         }
                     }
 
                     Button {
-                        text: root.network-active ? "Record / publish…" : "Export…";
-                        description: root.recording ? "Stop quick recording before exporting" : root.network-active ? "Record the processed live feed, with optional streaming" : "Export a stitched video";
+                        text: root.network-active ? "Grabar / emitir…" : "Exportar…";
+                        description: root.recording ? "Para la grabación rápida antes de exportar" : root.network-active ? "Graba el directo procesado y, si quieres, emítelo" : "Exporta el vídeo final";
                         primary: true;
                         enabled: root.files-loaded && !root.export-in-progress && !root.recording && !root.calibrating && !root.field-editing;
                         clicked => {
@@ -694,7 +694,7 @@ export component RecoApp inherits Window {
                         alignment: center;
                         spacing: 16px;
                         Text {
-                            text: root.calibrating ? "Aligning your cameras" : root.network-active ? "Live preview is stopped" : parent.can-calibrate ? "Align your cameras" : root.left-path != "" && root.stream-count >= 2 ? "Add the right camera" : "Your cameras.\nOne view.";
+                            text: root.calibrating ? "Alineando las cámaras" : root.network-active ? "La vista en directo está parada" : parent.can-calibrate ? "Alinea las cámaras" : root.left-path != "" && root.stream-count >= 2 ? "Añade la cámara derecha" : "Tus cámaras.\nUna sola vista.";
                             color: #edf3f5;
                             font-size: root.width > 1000px ? 34px : 26px;
                             font-weight: 600;
@@ -702,7 +702,7 @@ export component RecoApp inherits Window {
                         }
 
                         Text {
-                            text: root.calibrating ? root.calibration-step : root.network-active ? "Reconnect the selected RTSP cameras to preview again." : parent.can-calibrate ? "Auto-calibrate these videos or load a saved calibration." : root.left-path != "" && root.stream-count >= 2 ? "Then align the two views or load a saved calibration.\nFor a single-stream panorama or rig, load its calibration." : "Open video files, or connect live cameras\nusing a saved rig calibration.";
+                            text: root.calibrating ? root.calibration-step : root.network-active ? "Vuelve a conectar las cámaras RTSP para verlas otra vez." : parent.can-calibrate ? "Calibra estos vídeos automáticamente o carga una calibración guardada." : root.left-path != "" && root.stream-count >= 2 ? "Después alinea las dos vistas o carga una calibración.\nSi tu cámara ya da la panorámica entera, pulsa su botón en «Mi cámara»." : "Abre vídeos, o conecta cámaras en directo\ncon una calibración guardada.";
                             color: #a6b8c4;
                             font-size: 14px;
                             horizontal-alignment: center;
@@ -713,9 +713,9 @@ export component RecoApp inherits Window {
                             alignment: center;
                             spacing: 10px;
                             Button {
-                                text: root.calibrating ? "Cancel calibration" : root.network-active ? "Reconnect…" : root.has-both-videos && root.stream-count >= 2 ? "Auto-calibrate" : root.left-path != "" && root.stream-count >= 2 ? "Add right video" : "Open video…";
+                                text: root.calibrating ? "Cancelar calibración" : root.network-active ? "Reconectar…" : root.has-both-videos && root.stream-count >= 2 ? "Calibrar automáticamente" : root.left-path != "" && root.stream-count >= 2 ? "Añadir vídeo derecho" : "Abrir vídeo…";
                                 primary: true;
-                                enabled: root.calibrating ? root.calibration-step != "Stopping…" : !root.setup-locked;
+                                enabled: root.calibrating ? root.calibration-step != "Parando…" : !root.setup-locked;
                                 clicked => {
                                     if root.calibrating { root.cancel-calibration(); }
                                     else if root.network-active { root.open-network(); }
@@ -726,7 +726,7 @@ export component RecoApp inherits Window {
                             }
 
                             Button {
-                                text: root.left-path != "" || root.right-path != "" || root.network-active ? "Load calibration…" : "Connect live…";
+                                text: root.left-path != "" || root.right-path != "" || root.network-active ? "Cargar calibración…" : "En directo…";
                                 enabled: !root.setup-locked;
                                 clicked => {
                                     if root.left-path != "" || root.right-path != "" || root.network-active { root.pick-calibration(); }
@@ -773,7 +773,7 @@ export component RecoApp inherits Window {
                             height: 100%;
                             background: #000000bb;
                             Text {
-                                text: root.network-active ? "Preview paused while recording / publishing" : "Preview paused during export";
+                                text: root.network-active ? "Vista previa en pausa mientras se graba o emite" : "Vista previa en pausa mientras se exporta";
                                 color: #dddddd;
                                 font-size: 14px;
                                 horizontal-alignment: center;
@@ -854,7 +854,7 @@ export component RecoApp inherits Window {
                             padding: 4px;
                             spacing: 4px;
                             Button {
-                                text: "Panorama";
+                                text: "Panorámica";
                                 quiet: true;
                                 clicked => {
                                     root.lens-preview-active = false;
@@ -863,7 +863,7 @@ export component RecoApp inherits Window {
                             }
 
                             Button {
-                                text: "Left";
+                                text: "Izquierda";
                                 selected: root.lens-preview-side == "left";
                                 quiet: true;
                                 clicked => {
@@ -873,7 +873,7 @@ export component RecoApp inherits Window {
                             }
 
                             if root.has-two-cam-rig: Button {
-                                text: "Right";
+                                text: "Derecha";
                                 selected: root.lens-preview-side == "right";
                                 quiet: true;
                                 clicked => {
@@ -896,7 +896,7 @@ export component RecoApp inherits Window {
                             height: 34px;
                             spacing: 6px;
                             Button {
-                                text: "Setup";
+                                text: "Preparar";
                                 selected: root.inspector-tab == 0;
                                 quiet: true;
                                 horizontal-stretch: 1;
@@ -906,7 +906,7 @@ export component RecoApp inherits Window {
                             }
 
                             Button {
-                                text: "Adjust";
+                                text: "Ajustar";
                                 selected: root.inspector-tab == 1;
                                 quiet: true;
                                 enabled: root.files-loaded && !root.field-editing;
@@ -922,15 +922,15 @@ export component RecoApp inherits Window {
                             padding: 8px;
                             spacing: 12px;
                             alignment: start;
-                            Text { text: "Field corners · " + root.field-corner-count + "/4"; color: Theme.text-primary; font-size: 14px; font-weight: 600; }
+                            Text { text: "Esquinas de la pista · " + root.field-corner-count + "/4"; color: Theme.text-primary; font-size: 14px; font-weight: 600; }
                             Text { text: root.field-message; color: Theme.text-secondary; font-size: 12px; wrap: word-wrap; }
                             HorizontalLayout {
                                 spacing: 6px;
-                                Button { text: "Apply corners"; primary: true; enabled: root.field-can-apply; clicked => { root.finish-field(true); } }
-                                Button { text: "Cancel"; clicked => { root.finish-field(false); } }
-                                Button { text: "Reset"; enabled: root.field-corner-count > 0; clicked => { root.reset-field-draft(); } }
+                                Button { text: "Aplicar esquinas"; primary: true; enabled: root.field-can-apply; clicked => { root.finish-field(true); } }
+                                Button { text: "Cancelar"; clicked => { root.finish-field(false); } }
+                                Button { text: "Restablecer"; enabled: root.field-corner-count > 0; clicked => { root.reset-field-draft(); } }
                             }
-                            Text { text: "Apply updates the tracking region. Save calibration to keep it for next time."; color: Theme.text-muted; font-size: 12px; wrap: word-wrap; }
+                            Text { text: "Aplicar cambia la zona de seguimiento. Guarda la calibración para conservarla."; color: Theme.text-muted; font-size: 12px; wrap: word-wrap; }
                         }
                         if root.inspector-tab == 0 && !root.field-editing: ScrollView {
                             horizontal-scrollbar-policy: always-off;
@@ -940,28 +940,28 @@ export component RecoApp inherits Window {
                                 alignment: start;
                                 HorizontalLayout {
                                     spacing: 6px;
-                                    Text { text: "Sources"; color: Theme.text-primary; font-size: 14px; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; }
+                                    Text { text: "Vídeos"; color: Theme.text-primary; font-size: 14px; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; }
                                     Button {
-                                        text: root.network-active ? "RTSP inputs…" : "Connect live…";
+                                        text: root.network-active ? "Cámaras…" : "En directo…";
                                         enabled: !root.setup-locked;
                                         clicked => { root.open-network(); }
                                     }
                                 }
                                 if root.network-active: VerticalLayout {
                                     spacing: 8px;
-                                    Text { text: root.network-inputs.length + (root.network-inputs.length == 1 ? " live camera" : " live cameras") + " · RTSP"; color: Theme.text-secondary; font-size: 12px; }
-                                    Text { text: root.files-loaded ? "Preview connected. Record / publish starts a separate processed output." : "Preview stopped. Reconnect to continue."; color: Theme.text-muted; font-size: 12px; wrap: word-wrap; }
+                                    Text { text: root.network-inputs.length + (root.network-inputs.length == 1 ? " cámara en directo" : " cámaras en directo") + " · RTSP"; color: Theme.text-secondary; font-size: 12px; }
+                                    Text { text: root.files-loaded ? "Vista previa conectada. Grabar / emitir crea un vídeo procesado aparte." : "Vista previa parada. Reconecta para seguir."; color: Theme.text-muted; font-size: 12px; wrap: word-wrap; }
                                     HorizontalLayout {
                                         spacing: 6px;
-                                        Button { text: "Open files…"; enabled: !root.setup-locked; clicked => { root.pick-left-video(); } }
-                                        Button { text: "Disconnect"; enabled: !root.setup-locked; clicked => { root.disconnect-network(); } }
+                                        Button { text: "Abrir archivos…"; enabled: !root.setup-locked; clicked => { root.pick-left-video(); } }
+                                        Button { text: "Desconectar"; enabled: !root.setup-locked; clicked => { root.disconnect-network(); } }
                                     }
                                 }
 
                         if !root.network-active: VerticalLayout {
                             spacing: 10px;
                             source-details := SectionHeader {
-                                title: root.stream-count >= 2 ? "Video files · two streams" : "Video file · single stream";
+                                title: root.stream-count >= 2 ? "Archivos de vídeo · dos cámaras" : "Archivo de vídeo · una cámara";
                                 expanded: !root.files-loaded;
                             }
                             if source-details.expanded: VerticalLayout {
@@ -970,7 +970,7 @@ export component RecoApp inherits Window {
                         HorizontalLayout {
                                     spacing: 6px;
                                     Button {
-                                        text: root.gopro-busy ? "Preparing GoPro… " + round(root.gopro-progress * 100) + "%" : "Open GoPro 360 videos…";
+                                        text: root.gopro-busy ? "Preparando GoPro… " + round(root.gopro-progress * 100) + "%" : "Abrir vídeos 360 de GoPro…";
                                         horizontal-stretch: 1;
                                         enabled: !root.setup-locked;
                                         clicked => {
@@ -979,7 +979,7 @@ export component RecoApp inherits Window {
                                     }
 
                                     if root.gopro-busy: Button {
-                                        text: "Cancel";
+                                        text: "Cancelar";
                                         clicked => {
                                             root.cancel-gopro();
                                         }
@@ -990,7 +990,7 @@ export component RecoApp inherits Window {
                         HorizontalLayout {
                                     spacing: 6px;
                                     Text {
-                                        text: root.stream-count >= 2 ? "Left camera" : (root.has-lens ? "Input video" : "Panorama");
+                                        text: root.stream-count >= 2 ? "Cámara izquierda" : (root.has-lens ? "Vídeo" : "Panorámica");
                                         color: Theme.accent;
                                         font-size: 12px;
                                         font-weight: 600;
@@ -999,7 +999,7 @@ export component RecoApp inherits Window {
                                     }
 
                                     Button {
-                                        text: "Add";
+                                        text: "Añadir";
                                         enabled: !root.setup-locked;
                                         clicked => {
                                             root.pick-left-video();
@@ -1007,7 +1007,7 @@ export component RecoApp inherits Window {
                                     }
 
                                     Button {
-                                        text: "Clear";
+                                        text: "Quitar";
                                         enabled: root.left-path != "" && !root.setup-locked;
                                         clicked => {
                                             root.clear-left();
@@ -1016,7 +1016,7 @@ export component RecoApp inherits Window {
                                 }
 
                                 if root.left-segments.length == 0: Text {
-                                    text: "No video selected";
+                                    text: "Ningún vídeo elegido";
                                     color: Theme.text-muted;
                                     font-size: 12px;
                                 }
@@ -1036,7 +1036,7 @@ export component RecoApp inherits Window {
                         if root.stream-count >= 2: HorizontalLayout {
                                     spacing: 6px;
                                     Text {
-                                        text: "Right camera";
+                                        text: "Cámara derecha";
                                         color: Theme.accent;
                                         font-size: 12px;
                                         font-weight: 600;
@@ -1045,7 +1045,7 @@ export component RecoApp inherits Window {
                                     }
 
                                     Button {
-                                        text: "Add";
+                                        text: "Añadir";
                                         enabled: !root.setup-locked;
                                         clicked => {
                                             root.pick-right-video();
@@ -1053,7 +1053,7 @@ export component RecoApp inherits Window {
                                     }
 
                                     Button {
-                                        text: "Clear";
+                                        text: "Quitar";
                                         enabled: root.right-path != "" && !root.setup-locked;
                                         clicked => {
                                             root.clear-right();
@@ -1062,7 +1062,7 @@ export component RecoApp inherits Window {
                                 }
 
                                 if root.stream-count >= 2 && root.right-segments.length == 0: Text {
-                                    text: "No video selected";
+                                    text: "Ningún vídeo elegido";
                                     color: Theme.text-muted;
                                     font-size: 12px;
                                 }
@@ -1078,7 +1078,7 @@ export component RecoApp inherits Window {
                                     }
                                 }
                                 Button {
-                                    text: "Recent files…";
+                                    text: "Archivos recientes…";
                                     quiet: true;
                                     enabled: !root.setup-locked && (root.recent-left-paths.length > 0 || root.recent-right-paths.length > 0 || root.recent-calibration-paths.length > 0);
                                     clicked => { root.recent-dialog-open = true; }
@@ -1087,7 +1087,7 @@ export component RecoApp inherits Window {
                         }
 
                                 Text {
-                                    text: "Calibration";
+                                    text: "Calibración";
                                     color: Theme.text-primary;
                                     font-size: 14px;
                                     font-weight: 600;
@@ -1096,8 +1096,8 @@ export component RecoApp inherits Window {
                                 HorizontalLayout {
                                     spacing: 4px;
                                     if root.has-both-videos && root.stream-count >= 2: Button {
-                                        text: root.calibrating ? (root.calibration-step == "Stopping…" ? "Stopping…" : "Cancel calibration") : (root.files-loaded ? "Re-calibrate" : "Auto Calibrate");
-                                        enabled: !root.export-in-progress && !root.recording && (!root.calibrating || root.calibration-step != "Stopping…");
+                                        text: root.calibrating ? (root.calibration-step == "Parando…" ? "Parando…" : "Cancelar calibración") : (root.files-loaded ? "Recalibrar" : "Autocalibrar");
+                                        enabled: !root.export-in-progress && !root.recording && (!root.calibrating || root.calibration-step != "Parando…");
                                         horizontal-stretch: 1;
                                         clicked => {
                                             if root.calibrating {
@@ -1108,7 +1108,7 @@ export component RecoApp inherits Window {
                                         }
                                     }
                                     Button {
-                                        text: "Load…";
+                                        text: "Cargar…";
                                         enabled: !root.setup-locked;
                                         clicked => {
                                             root.pick-calibration();
@@ -1117,7 +1117,7 @@ export component RecoApp inherits Window {
                                 }
 
                                 Text {
-                                    text: "My camera";
+                                    text: "Mi cámara";
                                     color: Theme.text-body;
                                     font-size: 12px;
                                 }
@@ -1134,7 +1134,7 @@ export component RecoApp inherits Window {
                                 }
 
                                 if root.calibration-path == "" && !root.files-loaded && !root.has-both-videos: Text {
-                                    text: "Load a saved calibration, or add two videos to auto-calibrate. Live inputs need a saved calibration first.";
+                                    text: "Pulsa tu cámara arriba, carga una calibración guardada o añade dos vídeos para calibrar. En directo, elige antes la cámara o la calibración.";
                                     color: Theme.text-muted;
                                     font-size: 12px;
                                     wrap: word-wrap;
@@ -1145,8 +1145,8 @@ export component RecoApp inherits Window {
 
                                     LineEdit {
                                         text <=> root.calibration-offset-input;
-                                        placeholder-text: "Sync offset in ms (blank for auto)";
-                                        accessible-label: "Synchronization offset in milliseconds, positive skips right leading media";
+                                        placeholder-text: "Desfase en ms (vacío = automático)";
+                                        accessible-label: "Desfase de sincronización en milisegundos; en positivo salta el principio del vídeo derecho";
                                         enabled: !root.setup-locked;
                                     }
 
@@ -1159,7 +1159,7 @@ export component RecoApp inherits Window {
                                             padding: 8px;
                                             spacing: 6px;
                                             Text {
-                                                text: "Calibration review required";
+                                                text: "Revisa la calibración";
                                                 color: Theme.accent-warn;
                                                 font-size: 12px;
                                                 font-weight: 600;
@@ -1171,7 +1171,7 @@ export component RecoApp inherits Window {
                                                 wrap: word-wrap;
                                             }
                                             Button {
-                                                text: "Preview candidate (not saved)";
+                                                text: "Vista de prueba (sin guardar)";
                                                 enabled: !root.export-in-progress && !root.recording && !root.calibrating;
                                                 clicked => { root.review-calibration(); }
                                             }
@@ -1179,7 +1179,7 @@ export component RecoApp inherits Window {
                                     }
 
                                     cal-advanced := SectionHeader {
-                                        title: "Calibration options";
+                                        title: "Opciones de calibración";
                                         expanded: false;
                                     }
 
@@ -1187,13 +1187,13 @@ export component RecoApp inherits Window {
                                         spacing: 4px;
 
                                         if root.calibration-path != "": CheckBox {
-                                            text: "Keep current left lens fixed";
+                                            text: "Mantener fija la lente izquierda";
                                             checked <=> root.fix-left-optics;
                                             enabled: !root.calibrating;
                                         }
 
                                         if root.calibration-path != "": CheckBox {
-                                            text: "Keep current right lens fixed";
+                                            text: "Mantener fija la lente derecha";
                                             checked <=> root.fix-right-optics;
                                             enabled: !root.calibrating;
                                         }
@@ -1201,7 +1201,7 @@ export component RecoApp inherits Window {
                                         HorizontalLayout {
                                             spacing: 8px;
                                             Text {
-                                                text: "Frames:";
+                                                text: "Fotogramas:";
                                                 color: Theme.text-muted;
                                                 font-size: 12px;
                                                 vertical-alignment: center;
@@ -1223,7 +1223,7 @@ export component RecoApp inherits Window {
 
 
                                         LabeledSlider {
-                                            label: "Skip end";
+                                            label: "Saltar final";
                                             minimum: 0;
                                             maximum: 60;
                                             value <=> root.cal-skip-end-secs;
@@ -1254,7 +1254,7 @@ export component RecoApp inherits Window {
 
                                         Button {
                                             text: "×";
-                                            description: "Clear calibration";
+                                            description: "Quitar calibración";
                                             quiet: true;
                                             enabled: !root.setup-locked;
                                             clicked => {
@@ -1266,21 +1266,21 @@ export component RecoApp inherits Window {
 
                                 if root.files-loaded: VerticalLayout {
                                     spacing: 8px;
-                                    Text { text: "Tracking region"; color: Theme.text-primary; font-size: 14px; font-weight: 600; }
+                                    Text { text: "Zona de seguimiento"; color: Theme.text-primary; font-size: 14px; font-weight: 600; }
                                     HorizontalLayout {
                                         spacing: 6px;
                                         Button {
-                                            text: root.has-roi ? "Edit four corners" : "Set four corners";
+                                            text: root.has-roi ? "Editar las cuatro esquinas" : "Marcar las cuatro esquinas";
                                             enabled: !root.network-active && !root.setup-locked && !root.lens-preview-active;
                                             clicked => { root.edit-field(); }
                                         }
                                         if root.has-roi: Button {
-                                            text: "Remove";
+                                            text: "Quitar";
                                             enabled: !root.network-active && !root.setup-locked;
                                             clicked => { root.remove-field(); }
                                         }
                                     }
-                                    Text { text: root.has-roi ? "Four corners are set. Tracking ignores action outside this region." : "Optional: mark four corners to keep tracking on the field."; color: Theme.text-muted; font-size: 12px; wrap: word-wrap; }
+                                    Text { text: root.has-roi ? "Esquinas marcadas. El seguimiento ignora lo que pasa fuera de la pista." : "Opcional: marca las cuatro esquinas de la pista para que no siga a la grada."; color: Theme.text-muted; font-size: 12px; wrap: word-wrap; }
                                 }
                             }
                         }
@@ -1292,14 +1292,14 @@ export component RecoApp inherits Window {
                                 alignment: start;
                     // ── Camera (hidden during lens preview) ──
                     if !root.lens-preview-active: Text {
-                                    text: "Camera";
+                                    text: "Cámara";
                                     color: Theme.text-primary;
                                     font-size: 13px;
                                     font-weight: 600;
                                 }
 
                                 if !root.lens-preview-active: LabeledSlider {
-                                    label: "Field of view";
+                                    label: "Zoom (ángulo de visión)";
                                     minimum: 1;
                                     maximum: 150;
                                     value <=> root.fov;
@@ -1311,7 +1311,7 @@ export component RecoApp inherits Window {
                                 }
 
                                 if !root.lens-preview-active: CheckBox {
-                                    text: "Keep view inside coverage";
+                                    text: "No salirse de la imagen";
                                     checked <=> root.use-constrained-look;
                                     toggled => {
                                         root.changed-constrained-look();
@@ -1319,7 +1319,7 @@ export component RecoApp inherits Window {
                                 }
 
                                 if !root.lens-preview-active: Button {
-                                    text: "Reset view";
+                                    text: "Restablecer vista";
                                     clicked => {
                                         root.reset-view();
                                     }
@@ -1328,14 +1328,14 @@ export component RecoApp inherits Window {
                                 // Stitching settings only appear after calibration is loaded
 
                         if root.files-loaded: Text {
-                                    text: "Stitching";
+                                    text: "Unión de cámaras";
                                     color: Theme.text-secondary;
                                     font-size: 12px;
                                     font-weight: 600;
                                 }
 
                                 if root.files-loaded && root.has-seam: LabeledSlider {
-                                    label: "Seam blend";
+                                    label: "Suavizado de la unión";
                                     minimum: 0;
                                     maximum: 0.5;
                                     value <=> root.blend-width;
@@ -1347,7 +1347,7 @@ export component RecoApp inherits Window {
                                 }
 
                                 if root.files-loaded && root.has-two-cam-rig: LabeledSlider {
-                                    label: "Seam position";
+                                    label: "Posición de la unión";
                                     minimum: -0.785;
                                     maximum: 0.785;
                                     value <=> root.seam-offset;
@@ -1359,7 +1359,7 @@ export component RecoApp inherits Window {
                                 }
 
                                 if root.files-loaded && root.has-seam: CheckBox {
-                                    text: "Show seam line";
+                                    text: "Mostrar la línea de unión";
                                     checked <=> root.show-seam-line;
                                     toggled => {
                                         root.toggled-show-seam-line(self.checked);
@@ -1367,7 +1367,7 @@ export component RecoApp inherits Window {
                                 }
 
                                 if root.files-loaded: LabeledSlider {
-                                    label: "Rig tilt";
+                                    label: "Inclinación vertical";
                                     minimum: -90;
                                     maximum: 90;
                                     value <=> root.rig-tilt;
@@ -1379,7 +1379,7 @@ export component RecoApp inherits Window {
                                 }
 
                                 if root.files-loaded: LabeledSlider {
-                                    label: "Rig roll";
+                                    label: "Inclinación lateral";
                                     minimum: -180;
                                     maximum: 180;
                                     value <=> root.rig-roll;
@@ -1393,7 +1393,7 @@ export component RecoApp inherits Window {
                                 if root.files-loaded && root.stream-count >= 2 && !root.network-active: HorizontalLayout {
                                     spacing: 4px;
                                     Text {
-                                        text: "Sync offset";
+                                        text: "Desfase";
                                         color: Theme.text-secondary;
                                         font-size: 12px;
                                         vertical-alignment: center;
@@ -1416,7 +1416,7 @@ export component RecoApp inherits Window {
                                     }
 
                                     Button {
-                                        text: "Apply";
+                                        text: "Aplicar";
                                         clicked => {
                                             root.sync-offset-ms = sync-input.text;
                                             root.changed-sync-offset-ms(sync-input.text);
@@ -1428,7 +1428,7 @@ export component RecoApp inherits Window {
                     if root.has-lens: VerticalLayout {
                                     spacing: 8px;
                                     lens-section := SectionHeader {
-                                        title: root.lens-info-available ? "Lens - " + root.lens-left-camera : "Lens";
+                                        title: root.lens-info-available ? "Lente - " + root.lens-left-camera : "Lente";
                                         expanded: false;
                                     }
 
@@ -1481,13 +1481,13 @@ export component RecoApp inherits Window {
                                         }
 
                                         if !root.lens-info-available: Text {
-                                            text: "Auto-calibrate to detect lens.";
+                                            text: "Calibra automáticamente para detectar la lente.";
                                             color: Theme.text-muted;
                                             font-size: 12px;
                                         }
 
                                         Button {
-                                            text: "Browse profiles...";
+                                            text: "Buscar perfiles...";
                                             clicked => {
                                                 root.lens-picker-open = true;
                                             }
@@ -1498,7 +1498,7 @@ export component RecoApp inherits Window {
                                         }
 
                                         CheckBox {
-                                            text: "Use distortion coefficients";
+                                            text: "Usar coeficientes de distorsión";
                                             checked: root.lens-correction-amount > 0.5;
                                             toggled => {
                                                 root.lens-correction-amount = self.checked ? 1.0 : 0.0;
@@ -1507,7 +1507,7 @@ export component RecoApp inherits Window {
                                         }
 
                                         if root.lens-preview-available: CheckBox {
-                                            text: "Lens preview (single camera)";
+                                            text: "Vista de la lente (una cámara)";
                                             checked <=> root.lens-preview-active;
                                             toggled => {
                                                 root.changed-lens-preview();
@@ -1516,7 +1516,7 @@ export component RecoApp inherits Window {
 
                                         // Fine-tune: auto-expands in lens preview mode
                             lens-tune := SectionHeader {
-                                            title: "Fine-tune";
+                                            title: "Ajuste fino";
                                             expanded: root.lens-preview-active;
                                         }
 
@@ -1526,7 +1526,7 @@ export component RecoApp inherits Window {
                                             HorizontalLayout {
                                                 spacing: 4px;
                                                 Button {
-                                                    text: "Left";
+                                                    text: "Izquierda";
                                                     primary: root.lens-selected-camera == "left";
                                                     clicked => {
                                                         root.lens-selected-camera = "left";
@@ -1534,7 +1534,7 @@ export component RecoApp inherits Window {
                                                 }
 
                                                 if root.has-two-cam-rig: Button {
-                                                    text: "Right";
+                                                    text: "Derecha";
                                                     primary: root.lens-selected-camera == "right";
                                                     clicked => {
                                                         root.lens-selected-camera = "right";
@@ -1542,7 +1542,7 @@ export component RecoApp inherits Window {
                                                 }
 
                                                 if root.has-two-cam-rig: Button {
-                                                    text: "Both";
+                                                    text: "Ambas";
                                                     primary: root.lens-selected-camera == "both";
                                                     clicked => {
                                                         root.lens-selected-camera = "both";
@@ -1733,7 +1733,7 @@ export component RecoApp inherits Window {
                                             }
 
                                             Button {
-                                                text: "Reset Lens";
+                                                text: "Restablecer lente";
                                                 enabled: root.lens-dirty;
                                                 clicked => {
                                                     root.reset-lens();
@@ -1745,7 +1745,7 @@ export component RecoApp inherits Window {
 
                                 // ── Calibration (collapsible) ──
                     cal-section := SectionHeader {
-                                    title: "Projection geometry";
+                                    title: "Geometría de la proyección";
                                     expanded: false;
                                 }
 
@@ -1753,7 +1753,7 @@ export component RecoApp inherits Window {
                                     spacing: 8px;
 
                                     if root.has-two-cam-rig: LabeledSlider {
-                                        label: "Yaw separation";
+                                        label: "Separación horizontal";
                                         minimum: 0.0;
                                         maximum: 180.0;
                                         value <=> root.cal-intersect;
@@ -1765,7 +1765,7 @@ export component RecoApp inherits Window {
                                     }
 
                                     LabeledSlider {
-                                        label: "Framing yaw";
+                                        label: "Giro del encuadre";
                                         minimum: -180.0;
                                         maximum: 180.0;
                                         value <=> root.cal-camera-axis-offset;
@@ -1777,7 +1777,7 @@ export component RecoApp inherits Window {
                                     }
 
                                     if root.has-two-cam-rig: LabeledSlider {
-                                        label: "Right camera pitch";
+                                        label: "Inclinación de la cámara derecha";
                                         minimum: -90.0;
                                         maximum: 90.0;
                                         value <=> root.cal-x-ty;
@@ -1789,7 +1789,7 @@ export component RecoApp inherits Window {
                                     }
 
                                     Button {
-                                        text: "Reset";
+                                        text: "Restablecer";
                                         enabled: root.cal-dirty;
                                         clicked => {
                                             root.reset-calibration();
@@ -1798,14 +1798,14 @@ export component RecoApp inherits Window {
                                 }
 
                                 recording-section := SectionHeader {
-                                    title: "Quick recording";
+                                    title: "Grabación rápida";
                                     expanded: root.recording;
                                 }
 
                                 if recording-section.expanded: VerticalLayout {
                                     spacing: 10px;
                                     Text {
-                                        text: "Fixed-rate capture of the interactive view. Frames may be skipped; use Export to process the source timeline.";
+                                        text: "Graba lo que ves en la vista previa. Puede saltarse fotogramas; para el vídeo final usa Exportar.";
                                         color: Theme.text-muted;
                                         font-size: 12px;
                                         wrap: word-wrap;
@@ -1821,15 +1821,18 @@ export component RecoApp inherits Window {
                                         }
 
                                         ComboBox {
-                                            model: ["fast", "balanced", "high"];
-                                            current-value <=> root.recording-quality;
+                                            model: ["Rápida", "Equilibrada", "Alta"];
+                                            current-index: root.recording-quality == "fast" ? 0 : root.recording-quality == "high" ? 2 : 1;
+                                            selected(v) => {
+                                                root.recording-quality = v == "Rápida" ? "fast" : v == "Alta" ? "high" : "balanced";
+                                            }
                                             enabled: !root.recording;
                                             horizontal-stretch: 1;
                                         }
                                     }
 
                                     Button {
-                                        text: root.recording ? "Stop recording" : "Start recording";
+                                        text: root.recording ? "Parar grabación" : "Empezar a grabar";
                                         enabled: root.files-loaded && !root.network-active && !root.export-in-progress && !root.lens-preview-active && !root.field-editing;
                                         clicked => {
                                             root.toggle-recording(root.recording-codec, root.recording-quality);
@@ -1842,12 +1845,12 @@ export component RecoApp inherits Window {
                                     spacing: 10px;
 
                                     stats-section := SectionHeader {
-                                        title: root.export-in-progress ? "Export diagnostics" : "Last export";
+                                        title: root.export-in-progress ? "Diagnóstico de la exportación" : "Última exportación";
                                         expanded: false;
                                     }
 
                                     if stats-section.expanded && root.telem-fps-avg <= 0: Text {
-                                        text: "No export timing data.";
+                                        text: "Todavía no hay datos.";
                                         color: Theme.text-muted;
                                         font-size: 12px;
                                     }
@@ -1855,67 +1858,67 @@ export component RecoApp inherits Window {
                                         spacing: 4px;
 
                                         Text {
-                                            text: "FPS: " + round(root.telem-fps-avg) + " avg / " + round(root.telem-fps-recent) + " recent";
+                                            text: "FPS: " + round(root.telem-fps-avg) + " media / " + round(root.telem-fps-recent) + " recientes";
                                             color: Theme.text-secondary;
                                             font-size: 12px;
                                         }
 
                                         Text {
-                                            text: "Host/frame: " + round(root.telem-total-ms * 10) / 10 + " / " + round(root.telem-p99-ms * 10) / 10 + " p99 ms";
+                                            text: "Por fotograma: " + round(root.telem-total-ms * 10) / 10 + " / " + round(root.telem-p99-ms * 10) / 10 + " p99 ms";
                                             color: Theme.text-secondary;
                                             font-size: 12px;
                                         }
 
                                         Text {
-                                            text: "  Source wait: " + round(root.telem-source-wait-ms * 10) / 10 + " ms";
+                                            text: "  Lectura:     " + round(root.telem-source-wait-ms * 10) / 10 + " ms";
                                             color: Theme.text-muted;
                                             font-size: 12px;
                                         }
 
                                         if root.telem-upload-ms > 0.05: Text {
-                                            text: "  Upload:      " + round(root.telem-upload-ms * 10) / 10 + " ms";
+                                            text: "  Subida:      " + round(root.telem-upload-ms * 10) / 10 + " ms";
                                             color: Theme.text-muted;
                                             font-size: 12px;
                                         }
 
                                         Text {
-                                            text: "  Stitch:      " + round(root.telem-stitch-ms * 10) / 10 + " ms";
+                                            text: "  Montaje:     " + round(root.telem-stitch-ms * 10) / 10 + " ms";
                                             color: Theme.text-muted;
                                             font-size: 12px;
                                         }
 
                                         Text {
-                                            text: "  Readback:    " + round(root.telem-readback-ms * 10) / 10 + " ms";
+                                            text: "  Descarga:    " + round(root.telem-readback-ms * 10) / 10 + " ms";
                                             color: Theme.text-muted;
                                             font-size: 12px;
                                         }
 
                                         Text {
-                                            text: "  Submit:      " + round(root.telem-submit-ms * 10) / 10 + " ms";
+                                            text: "  Envío:       " + round(root.telem-submit-ms * 10) / 10 + " ms";
                                             color: Theme.text-muted;
                                             font-size: 12px;
                                         }
 
                                         if root.telem-sink-wait-ms > 0: Text {
-                                            text: "  Sink wait:   " + round(root.telem-sink-wait-ms * 10) / 10 + " ms";
+                                            text: "  Guardado:    " + round(root.telem-sink-wait-ms * 10) / 10 + " ms";
                                             color: Theme.text-muted;
                                             font-size: 12px;
                                         }
 
-                                        if root.telem-bottleneck != "" && root.telem-bottleneck != "unknown": Text {
-                                            text: "Bottleneck: " + root.telem-bottleneck;
+                                        if root.telem-bottleneck != "" && root.telem-bottleneck != "desconocido": Text {
+                                            text: "Lo más lento: " + root.telem-bottleneck;
                                             color: Theme.text-secondary;
                                             font-size: 12px;
                                         }
 
                                         if root.telem-delay-ms > 0: Text {
-                                            text: "Pipeline delay: " + round(root.telem-delay-ms) + " ms";
+                                            text: "Retraso: " + round(root.telem-delay-ms) + " ms";
                                             color: Theme.text-secondary;
                                             font-size: 12px;
                                         }
 
-                                        if root.telem-health-status != "" && root.telem-health-status != "healthy": Text {
-                                            text: "Health: " + root.telem-health-status + (root.telem-recording-unaffected ? " (recording ok)" : " (recording affected)");
+                                        if root.telem-health-status != "" && root.telem-health-status != "bien": Text {
+                                            text: "Estado: " + root.telem-health-status + (root.telem-recording-unaffected ? " (grabación correcta)" : " (grabación afectada)");
                                             color: Theme.text-secondary;
                                             font-size: 12px;
                                         }
@@ -1928,7 +1931,7 @@ export component RecoApp inherits Window {
                                         }
 
                                         if root.telem-frames-dropped > 0: Text {
-                                            text: "Dropped: " + root.telem-frames-dropped;
+                                            text: "Perdidos: " + root.telem-frames-dropped;
                                             color: Theme.text-secondary;
                                             font-size: 12px;
                                         }
@@ -1944,34 +1947,34 @@ export component RecoApp inherits Window {
                                         }
 
                                         if root.telem-detection-ms > 0: Text {
-                                            text: "Ball: " + round(root.telem-ball-pct) + "%  Tracks: " + root.telem-active-tracks + "  Det: " + round(root.telem-det-per-frame * 10) / 10 + "/f";
+                                            text: "Balón: " + round(root.telem-ball-pct) + "%  Seguidos: " + root.telem-active-tracks + "  Detec.: " + round(root.telem-det-per-frame * 10) / 10 + "/f";
                                             color: Theme.text-secondary;
                                             font-size: 12px;
                                         }
                                         if root.telem-detection-ms > 0: Text {
-                                            text: "Detection: " + round(root.telem-detection-ms * 10) / 10 + " ms";
+                                            text: "Detección: " + round(root.telem-detection-ms * 10) / 10 + " ms";
                                             color: Theme.text-secondary;
                                             font-size: 12px;
                                         }
                                         if root.telem-tracking-ms > 0: Text {
-                                            text: "Tracking: " + round(root.telem-tracking-ms * 10) / 10 + " ms";
+                                            text: "Seguimiento: " + round(root.telem-tracking-ms * 10) / 10 + " ms";
                                             color: Theme.text-secondary;
                                             font-size: 12px;
                                         }
                                         if root.telem-encode-ms > 0: Text {
-                                            text: "Output worker: " + round(root.telem-encode-ms * 10) / 10 + " ms (overlapped)";
+                                            text: "Salida: " + round(root.telem-encode-ms * 10) / 10 + " ms (en paralelo)";
                                             color: Theme.text-secondary;
                                             font-size: 12px;
                                         }
                                         if root.telem-backpressure-ms > 0: Text {
-                                            text: "Backpressure: " + round(root.telem-backpressure-ms) + " ms total";
+                                            text: "Espera: " + round(root.telem-backpressure-ms) + " ms en total";
                                             color: Theme.text-secondary;
                                             font-size: 12px;
                                         }
                                         if !root.export-in-progress && root.has-export-benchmark: HorizontalLayout {
                                             padding-top: 4px;
                                             Button {
-                                                text: "Copy benchmark";
+                                                text: "Copiar datos";
                                                 clicked => {
                                                     root.copy-export-benchmark();
                                                 }
@@ -2001,7 +2004,7 @@ export component RecoApp inherits Window {
                     // Playback buttons
                 if !root.network-active: Button {
                         text: "|‹";
-                        description: "Previous frame";
+                        description: "Fotograma anterior";
                         enabled: root.files-loaded && !root.network-active;
                         clicked => {
                             root.step-backward();
@@ -2009,8 +2012,8 @@ export component RecoApp inherits Window {
                     }
 
                     Button {
-                        text: root.network-active ? (root.playing ? "Pause preview" : "Resume preview") : (root.playing ? "Pause" : "Play");
-                        description: root.network-active ? "Pause or resume the preview; live cameras keep capturing" : root.playing ? "Pause playback" : "Start playback";
+                        text: root.network-active ? (root.playing ? "Pausar vista previa" : "Reanudar vista previa") : (root.playing ? "Pausa" : "Reproducir");
+                        description: root.network-active ? "Pausa o reanuda la vista previa; las cámaras siguen captando" : root.playing ? "Pausar la reproducción" : "Empezar la reproducción";
                         enabled: root.files-loaded && !root.export-in-progress;
                         clicked => {
                             root.toggle-playback();
@@ -2019,7 +2022,7 @@ export component RecoApp inherits Window {
 
                     if !root.network-active: Button {
                         text: "›|";
-                        description: "Next frame";
+                        description: "Fotograma siguiente";
                         enabled: root.files-loaded && !root.network-active;
                         clicked => {
                             root.step-forward();
@@ -2089,7 +2092,7 @@ export component RecoApp inherits Window {
                         width: 44px;
                     }
                     if root.network-active: Text {
-                        text: root.export-in-progress ? "Preview paused during output" : root.files-loaded ? "Live · " + round(root.fps * 100) / 100 + " fps" : "Preview stopped";
+                        text: root.export-in-progress ? "Vista previa en pausa" : root.files-loaded ? "Directo · " + round(root.fps * 100) / 100 + " fps" : "Vista previa parada";
                         color: Theme.text-muted;
                         vertical-alignment: center;
                         horizontal-stretch: 1;
@@ -2097,24 +2100,25 @@ export component RecoApp inherits Window {
                     }
 
                     if root.recording: Button {
-                        text: "Stop recording";
+                        text: "Parar grabación";
                         clicked => {
                             root.toggle-recording(root.recording-codec, root.recording-quality);
                         }
                     }
                     Text {
-                        text: "Aspect";
+                        text: "Formato";
                         color: Theme.text-muted;
                         vertical-alignment: center;
                     }
 
                     ComboBox {
-                        model: ["auto", "16:9", "4:3", "21:9"];
-                        current-value <=> root.preview-aspect;
+                        model: ["Auto", "16:9", "4:3", "21:9"];
+                        current-index: root.preview-aspect == "16:9" ? 1 : root.preview-aspect == "4:3" ? 2 : root.preview-aspect == "21:9" ? 3 : 0;
                         enabled: root.files-loaded;
                         width: 78px;
                         selected(v) => {
-                            root.changed-preview-aspect(v);
+                            root.preview-aspect = v == "Auto" ? "auto" : v;
+                            root.changed-preview-aspect(root.preview-aspect);
                         }
                     }
                 }
@@ -2143,7 +2147,7 @@ export component RecoApp inherits Window {
                     }
 
                     if root.export-in-progress: Text {
-                        text: (root.network-active ? "Live output: " : "Exporting: ") + root.export-status-text;
+                        text: (root.network-active ? "Salida en directo: " : "Exportando: ") + root.export-status-text;
                         color: Theme.accent;
                         font-size: 12px;
                         vertical-alignment: center;
@@ -2166,7 +2170,7 @@ export component RecoApp inherits Window {
                     }
 
                     if root.export-in-progress: CheckBox {
-                        text: "Mute local";
+                        text: "Silenciar grabación";
                         checked <=> root.export-mute-local;
                         toggled => {
                             root.export-mute-local-changed(self.checked);
@@ -2174,7 +2178,7 @@ export component RecoApp inherits Window {
                     }
 
                     if root.export-in-progress && root.export-stream-enabled: CheckBox {
-                        text: "Mute stream";
+                        text: "Silenciar emisión";
                         checked <=> root.export-mute-live;
                         toggled => {
                             root.export-mute-live-changed(self.checked);
@@ -2182,28 +2186,28 @@ export component RecoApp inherits Window {
                     }
 
                     if root.export-in-progress: Button {
-                        text: root.network-active ? "Stop and save" : "Cancel";
+                        text: root.network-active ? "Parar y guardar" : "Cancelar";
                         clicked => {
                             root.cancel-export();
                         }
                     }
 
                     if !root.export-in-progress && root.has-export-benchmark: Button {
-                        text: "Copy benchmark";
+                        text: "Copiar datos";
                         clicked => {
                             root.copy-export-benchmark();
                         }
                     }
 
                     if !root.export-in-progress && root.last-output-path != "": Button {
-                        text: "Show in folder";
+                        text: "Mostrar en la carpeta";
                         clicked => {
                             root.show-in-folder(root.last-output-path);
                         }
                     }
 
                     Button {
-                        text: "Report bug";
+                        text: "Informar de un fallo";
                         quiet: true;
                         clicked => {
                             root.bug-dialog-open = true;
@@ -2278,14 +2282,14 @@ export component RecoApp inherits Window {
                         HorizontalLayout {
                             alignment: space-between;
                             Text {
-                                text: "Recent files";
+                                text: "Archivos recientes";
                                 color: Theme.text-primary;
                                 font-size: 16px;
                                 font-weight: 600;
                             }
 
                             Button {
-                                text: "Clear all";
+                                text: "Borrar todo";
                                 clicked => {
                                     root.clear-recent-files();
                                     root.recent-dialog-open = false;
@@ -2308,7 +2312,7 @@ export component RecoApp inherits Window {
                                     padding: 10px;
                                     spacing: 4px;
                                     Text {
-                                        text: "Left videos";
+                                        text: "Vídeos izquierdos";
                                         color: Theme.text-secondary;
                                         font-size: 12px;
                                         font-weight: 600;
@@ -2351,7 +2355,7 @@ export component RecoApp inherits Window {
                                     padding: 10px;
                                     spacing: 4px;
                                     Text {
-                                        text: "Right videos";
+                                        text: "Vídeos derechos";
                                         color: Theme.text-secondary;
                                         font-size: 12px;
                                         font-weight: 600;
@@ -2394,7 +2398,7 @@ export component RecoApp inherits Window {
                                     padding: 10px;
                                     spacing: 4px;
                                     Text {
-                                        text: "Calibrations";
+                                        text: "Calibraciones";
                                         color: Theme.text-secondary;
                                         font-size: 12px;
                                         font-weight: 600;
@@ -2433,7 +2437,7 @@ export component RecoApp inherits Window {
                         HorizontalLayout {
                             alignment: end;
                             Button {
-                                text: "Close";
+                                text: "Cerrar";
                                 clicked => {
                                     root.recent-dialog-open = false;
                                 }
@@ -2458,7 +2462,7 @@ export component RecoApp inherits Window {
                         spacing: 8px;
 
                         Text {
-                            text: "Keyboard shortcuts";
+                            text: "Atajos de teclado";
                             color: Theme.text-primary;
                             font-size: 16px;
                             font-weight: 600;
@@ -2473,15 +2477,15 @@ export component RecoApp inherits Window {
                         // Explicit two-column rows for alignment: the key
                     // column is fixed width, the description fills.
                     for row in [
-                            { k: "Space", v: "Play / pause" },
-                            { k: "Arrows", v: "Pan camera" },
-                            { k: "+  /  -", v: "Zoom in / out" },
-                            { k: "Scroll", v: "Zoom in / out" },
-                            { k: "Drag", v: "Pan preview with mouse" },
-                            { k: "[  /  ]", v: "Seek backward / forward 5 seconds" },
-                            { k: "R", v: "Reset camera view (yaw, pitch, FOV)" },
-                            { k: "F / F11", v: "Toggle fullscreen" },
-                            { k: "Escape", v: "Close the current dialog" },
+                            { k: "Espacio", v: "Reproducir / pausa" },
+                            { k: "Flechas", v: "Mover la cámara" },
+                            { k: "+  /  -", v: "Acercar / alejar" },
+                            { k: "Rueda", v: "Acercar / alejar" },
+                            { k: "Arrastrar", v: "Mover la vista con el ratón" },
+                            { k: "[  /  ]", v: "Retroceder / avanzar 5 segundos" },
+                            { k: "R", v: "Restablecer la vista" },
+                            { k: "F / F11", v: "Pantalla completa" },
+                            { k: "Esc", v: "Cerrar la ventana actual" },
                         ]: HorizontalLayout {
                             spacing: 12px;
                             Text {
@@ -2508,21 +2512,21 @@ export component RecoApp inherits Window {
                         HorizontalLayout {
                             spacing: 8px;
                             Button {
-                                text: "Website";
+                                text: "Web";
                                 clicked => {
                                     root.open-website();
                                 }
                             }
 
                             Button {
-                                text: "Forum";
+                                text: "Foro";
                                 clicked => {
                                     root.open-forum();
                                 }
                             }
 
                             Button {
-                                text: "Open Logs Folder";
+                                text: "Abrir carpeta de registros";
                                 clicked => {
                                     root.open-logs-folder();
                                 }
@@ -2533,7 +2537,7 @@ export component RecoApp inherits Window {
                             }
 
                             Button {
-                                text: "Close";
+                                text: "Cerrar";
                                 clicked => {
                                     root.shortcuts-dialog-open = false;
                                 }
@@ -2562,7 +2566,7 @@ export component RecoApp inherits Window {
                         spacing: 12px;
 
                         Text {
-                            text: "Preferences";
+                            text: "Preferencias";
                             color: Theme.text-primary;
                             font-size: 16px;
                             font-weight: 600;
@@ -2575,7 +2579,7 @@ export component RecoApp inherits Window {
                                 spacing: 12px;
 
                                 Text {
-                                    text: "Default codec";
+                                    text: "Códec habitual";
                                     color: Theme.text-body;
                                     font-size: 12px;
                                 }
@@ -2586,18 +2590,21 @@ export component RecoApp inherits Window {
                                 }
 
                                 Text {
-                                    text: "Default quality";
+                                    text: "Calidad habitual";
                                     color: Theme.text-body;
                                     font-size: 12px;
                                 }
 
                                 ComboBox {
-                                    model: ["fast", "balanced", "high"];
-                                    current-value <=> root.prefs-default-quality;
+                                    model: ["Rápida", "Equilibrada", "Alta"];
+                                    current-index: root.prefs-default-quality == "fast" ? 0 : root.prefs-default-quality == "high" ? 2 : 1;
+                                    selected(v) => {
+                                        root.prefs-default-quality = v == "Rápida" ? "fast" : v == "Alta" ? "high" : "balanced";
+                                    }
                                 }
 
                                 Text {
-                                    text: "Default seam blend (" + round(root.prefs-default-blend-width * 100) / 100 + " rad)";
+                                    text: "Suavizado habitual de la unión (" + round(root.prefs-default-blend-width * 100) / 100 + " rad)";
                                     color: Theme.text-body;
                                     font-size: 12px;
                                 }
@@ -2609,7 +2616,7 @@ export component RecoApp inherits Window {
                                 }
 
                                 Text {
-                                    text: "AI model (ONNX)";
+                                    text: "Modelo de IA (ONNX)";
                                     color: Theme.text-body;
                                     font-size: 12px;
                                 }
@@ -2618,12 +2625,12 @@ export component RecoApp inherits Window {
                                     spacing: 6px;
                                     LineEdit {
                                         text <=> root.prefs-ai-model-path;
-                                        placeholder-text: "Path to .onnx, or leave empty";
+                                        placeholder-text: "Ruta del .onnx, o déjalo vacío";
                                         horizontal-stretch: 1;
                                     }
 
                                     Button {
-                                        text: "Browse…";
+                                        text: "Buscar…";
                                         clicked => {
                                             root.pick-prefs-model();
                                         }
@@ -2631,7 +2638,7 @@ export component RecoApp inherits Window {
                                 }
 
                                 Text {
-                                    text: "Recording defaults";
+                                    text: "Grabación";
                                     color: Theme.text-body;
                                     font-size: 12px;
                                     font-weight: 600;
@@ -2643,7 +2650,7 @@ export component RecoApp inherits Window {
                                         spacing: 4px;
                                         horizontal-stretch: 1;
                                         Text {
-                                            text: "Codec";
+                                            text: "Códec";
                                             color: Theme.text-body;
                                             font-size: 12px;
                                         }
@@ -2658,20 +2665,23 @@ export component RecoApp inherits Window {
                                         spacing: 4px;
                                         horizontal-stretch: 1;
                                         Text {
-                                            text: "Quality";
+                                            text: "Calidad";
                                             color: Theme.text-body;
                                             font-size: 12px;
                                         }
 
                                         ComboBox {
-                                            model: ["fast", "balanced", "high"];
-                                            current-value <=> root.prefs-recording-quality;
+                                            model: ["Rápida", "Equilibrada", "Alta"];
+                                            current-index: root.prefs-recording-quality == "fast" ? 0 : root.prefs-recording-quality == "high" ? 2 : 1;
+                                            selected(v) => {
+                                                root.prefs-recording-quality = v == "Rápida" ? "fast" : v == "Alta" ? "high" : "balanced";
+                                            }
                                         }
                                     }
                                 }
 
                                 Text {
-                                    text: "Recording folder";
+                                    text: "Carpeta de grabación";
                                     color: Theme.text-body;
                                     font-size: 12px;
                                 }
@@ -2680,12 +2690,12 @@ export component RecoApp inherits Window {
                                     spacing: 6px;
                                     LineEdit {
                                         text <=> root.prefs-recording-folder;
-                                        placeholder-text: "Same as source video (default)";
+                                        placeholder-text: "La misma del vídeo original";
                                         horizontal-stretch: 1;
                                     }
 
                                     Button {
-                                        text: "Browse…";
+                                        text: "Buscar…";
                                         clicked => {
                                             root.pick-recording-folder();
                                         }
@@ -2693,31 +2703,31 @@ export component RecoApp inherits Window {
                                 }
 
                                 Text {
-                                    text: "Appearance";
+                                    text: "Aspecto";
                                     color: Theme.text-body;
                                     font-size: 12px;
                                     font-weight: 600;
                                 }
 
                                 CheckBox {
-                                    text: "Dark mode";
+                                    text: "Modo oscuro";
                                     checked <=> root.prefs-dark-mode;
                                 }
 
                                 Text {
-                                    text: "Privacy";
+                                    text: "Privacidad";
                                     color: Theme.text-body;
                                     font-size: 12px;
                                     font-weight: 600;
                                 }
 
                                 CheckBox {
-                                    text: "Send anonymous usage data (opt-in)";
+                                    text: "Enviar datos de uso anónimos (opcional)";
                                     checked <=> root.prefs-telemetry-enabled;
                                 }
 
                                 Text {
-                                    text: "Helps improve Reco. Shares system info and performance data.";
+                                    text: "Ayuda a mejorar Reco. Envía datos del equipo y del rendimiento a los creadores de Reco.";
                                     color: Theme.text-muted;
                                     font-size: 12px;
                                     wrap: word-wrap;
@@ -2729,14 +2739,14 @@ export component RecoApp inherits Window {
                             alignment: end;
                             spacing: 8px;
                             Button {
-                                text: "Cancel";
+                                text: "Cancelar";
                                 clicked => {
                                     root.prefs-dialog-open = false;
                                 }
                             }
 
                             Button {
-                                text: "Save";
+                                text: "Guardar";
                                 primary: true;
                                 clicked => {
                                     root.save-prefs();
@@ -2763,47 +2773,47 @@ export component RecoApp inherits Window {
                         spacing: 14px;
 
                         Text {
-                            text: "Report a Bug";
+                            text: "Informar de un fallo";
                             color: Theme.text-primary;
                             font-size: 18px;
                             font-weight: 600;
                         }
 
                         Text {
-                            text: "Tell us what happened. Your system info (GPU, OS, settings) will be included to help us fix the issue faster.";
+                            text: "Cuenta qué ha pasado. El informe va a los creadores del Reco original y puede incluir datos del equipo (gráfica, sistema, ajustes).";
                             color: Theme.text-muted;
                             font-size: 12px;
                             wrap: word-wrap;
                         }
 
                         Text {
-                            text: "What went wrong?";
+                            text: "¿Qué ha fallado?";
                             color: Theme.text-body;
                             font-size: 12px;
                         }
 
                         bug-msg := LineEdit {
-                            placeholder-text: "e.g. The video freezes when I click Export";
+                            placeholder-text: "p. ej. El vídeo se congela al pulsar Exportar";
                         }
 
                         Text {
-                            text: "How can we reach you? (optional)";
+                            text: "¿Cómo te contactan? (opcional)";
                             color: Theme.text-body;
                             font-size: 12px;
                         }
 
                         bug-contact := LineEdit {
                             text <=> root.bug-user-contact;
-                            placeholder-text: "Forum username or email";
+                            placeholder-text: "Usuario del foro o correo";
                         }
 
                         bug-share-logs := CheckBox {
-                            text: "Include system info and logs";
+                            text: "Incluir datos del equipo y registros";
                             checked: true;
                         }
 
                         Text {
-                            text: "Shares GPU model, OS, performance stats, and logs. No video content is sent.";
+                            text: "Envía el modelo de gráfica, el sistema, el rendimiento y los registros. No se envía ningún vídeo.";
                             color: Theme.text-muted;
                             font-size: 12px;
                             wrap: word-wrap;
@@ -2812,7 +2822,7 @@ export component RecoApp inherits Window {
                         HorizontalLayout {
                             spacing: 8px;
                             Button {
-                                text: "Open Logs Folder";
+                                text: "Abrir carpeta de registros";
                                 clicked => {
                                     root.open-logs-folder();
                                 }
@@ -2823,14 +2833,14 @@ export component RecoApp inherits Window {
                             }
 
                             Button {
-                                text: "Cancel";
+                                text: "Cancelar";
                                 clicked => {
                                     root.bug-dialog-open = false;
                                 }
                             }
 
                             Button {
-                                text: "Send Report";
+                                text: "Enviar informe";
                                 primary: true;
                                 enabled: bug-msg.text != "";
                                 clicked => {
@@ -2852,31 +2862,31 @@ export component RecoApp inherits Window {
                 TouchArea { }
                 VerticalLayout {
                     padding: 24px; spacing: 14px;
-                    Text { text: "Live RTSP inputs"; color: Theme.text-primary; font-size: 18px; font-weight: 600; }
+                    Text { text: "Cámaras RTSP en directo"; color: Theme.text-primary; font-size: 18px; font-weight: 600; }
                     ScrollView {
                         horizontal-scrollbar-policy: always-off;
                         vertical-stretch: 1;
                         VerticalLayout {
                             spacing: 12px;
                             Text {
-                                text: "Use the loaded rig calibration. Camera timestamps must share a clock, or have measured offsets. Reco does not synchronize them from arrival time.";
+                                text: "Se usa la calibración cargada. Si conectas dos cámaras, deben compartir reloj o tener el desfase medido: Reco no las sincroniza sola.";
                                 wrap: word-wrap; color: Theme.text-muted; font-size: 12px;
                             }
                             if root.network-inputs.length == 0: Button {
-                                text: "Load calibration…";
+                                text: "Cargar calibración…";
                                 primary: true;
                                 clicked => { root.network-dialog-open = false; root.pick-calibration(); }
                             }
                             for row[index] in root.network-inputs: VerticalLayout {
                                 spacing: 4px;
-                                Text { text: "Camera " + (index + 1); color: Theme.text-primary; font-size: 12px; }
-                                LineEdit { text: row.url; edited(value) => { root.network-inputs[index] = {url: value, offset: row.offset}; } input-type: password; placeholder-text: "rtsp://host:port/camera"; enabled: !root.network-opening; }
-                                LineEdit { text: row.offset; edited(value) => { root.network-inputs[index] = {url: row.url, offset: value}; } placeholder-text: "Timestamp offset in µs (0 if aligned)"; enabled: !root.network-opening; }
+                                Text { text: "Cámara " + (index + 1); color: Theme.text-primary; font-size: 12px; }
+                                LineEdit { text: row.url; edited(value) => { root.network-inputs[index] = {url: value, offset: row.offset}; } input-type: password; placeholder-text: "rtsp://usuario:contraseña@IP:554/Preview_01_main"; enabled: !root.network-opening; }
+                                LineEdit { text: row.offset; edited(value) => { root.network-inputs[index] = {url: row.url, offset: value}; } placeholder-text: "Desfase en µs (0 si no hay)"; enabled: !root.network-opening; }
                             }
-                            Text { text: "Output frame rate"; color: Theme.text-primary; font-size: 12px; }
-                            LineEdit { text <=> root.network-fps; placeholder-text: "30 or 30000/1001"; enabled: !root.network-opening; }
+                            Text { text: "Fotogramas por segundo"; color: Theme.text-primary; font-size: 12px; }
+                            LineEdit { text <=> root.network-fps; placeholder-text: "20 en las Reolink"; enabled: !root.network-opening; }
                             Text {
-                                text: "TCP transport · host-backed images · wait up to 150 ms · match within 30 ms · reuse up to 350 ms · 4 queued frames per camera. Stops on stale input or a changed clock. URLs stay in this session.";
+                                text: "Conexión TCP. Se para si la imagen se corta. Las direcciones no se guardan.";
                                 wrap: word-wrap; color: Theme.text-muted; font-size: 12px;
                             }
                             Text { text: root.network-message; wrap: word-wrap; color: Theme.accent-warn; font-size: 12px; }
@@ -2884,8 +2894,8 @@ export component RecoApp inherits Window {
                     }
                     HorizontalLayout {
                         alignment: end; spacing: 8px;
-                        Button { text: root.network-opening ? "Cancel connection" : "Close"; clicked => { if root.network-opening { root.cancel-network(); } else { root.network-dialog-open = false; } } }
-                        Button { text: "Connect"; primary: true; enabled: !root.network-opening && root.network-inputs.length > 0; clicked => { root.connect-network(); } }
+                        Button { text: root.network-opening ? "Cancelar conexión" : "Cerrar"; clicked => { if root.network-opening { root.cancel-network(); } else { root.network-dialog-open = false; } } }
+                        Button { text: "Conectar"; primary: true; enabled: !root.network-opening && root.network-inputs.length > 0; clicked => { root.connect-network(); } }
                     }
                 }
             }
@@ -2907,7 +2917,7 @@ export component RecoApp inherits Window {
                         spacing: 14px;
 
                         Text {
-                            text: root.network-active ? "Record / publish live video" : "Export Stitched Video";
+                            text: root.network-active ? "Grabar / emitir en directo" : "Exportar vídeo";
                             color: Theme.text-primary;
                             font-size: 18px;
                             font-weight: 600;
@@ -2921,7 +2931,7 @@ export component RecoApp inherits Window {
                                 spacing: 14px;
 
                                 Text {
-                                    text: root.network-active ? "Record the processed live feed until you stop it. Preview pauses while this job runs; AI tracking uses the settings below. Reconnect explicitly to preview again afterward." : "Save a stitched video from the source timeline.";
+                                    text: root.network-active ? "Graba el directo procesado hasta que lo pares. La vista previa se pausa mientras tanto. Al terminar, reconecta para volver a verla." : "Guarda el vídeo final a partir de los originales.";
                                     color: Theme.text-muted;
                                     font-size: 12px;
                                     wrap: word-wrap;
@@ -2929,7 +2939,7 @@ export component RecoApp inherits Window {
 
                                 // Output path
                     Text {
-                                    text: "Output file";
+                                    text: "Archivo de salida";
                                     color: Theme.text-body;
                                     font-size: 12px;
                                 }
@@ -2944,12 +2954,12 @@ export component RecoApp inherits Window {
                         // here is what gets written.
                         LineEdit {
                                         text <=> root.export-output-path;
-                                        placeholder-text: "Pick a destination file, or type a path…";
+                                        placeholder-text: "Elige dónde guardarlo, o escribe la ruta…";
                                         horizontal-stretch: 1;
                                     }
 
                                     Button {
-                                        text: "Save to…";
+                                        text: "Guardar en…";
                                         clicked => {
                                             root.pick-export-output();
                                         }
@@ -2957,7 +2967,7 @@ export component RecoApp inherits Window {
                                 }
 
                                 CheckBox {
-                                    text: "Also stream to RTMP / RTMPS";
+                                    text: "Emitir también por RTMP / RTMPS";
                                     checked <=> root.export-stream-enabled;
                                     toggled => { if self.checked { root.export-codec = "h264"; } }
                                 }
@@ -2967,10 +2977,10 @@ export component RecoApp inherits Window {
                                     LineEdit {
                                         text <=> root.export-stream-url;
                                         input-type: password;
-                                        placeholder-text: "Complete publishing URL, including stream key";
+                                        placeholder-text: "Dirección completa de emisión, con la clave";
                                     }
                                     Text {
-                                        text: "Shares the H.264 recording at playback speed. A stream failure does not stop recording. The URL stays only in this session.";
+                                        text: "Emite la misma grabación H.264. Si la emisión falla, la grabación sigue. La dirección no se guarda.";
                                         color: Theme.text-muted;
                                         font-size: 12px;
                                         wrap: word-wrap;
@@ -2981,7 +2991,7 @@ export component RecoApp inherits Window {
                                     spacing: 8px;
                                     HorizontalLayout {
                                         spacing: 10px;
-                                        Text { text: "Source audio"; color: Theme.text-body; vertical-alignment: center; }
+                                        Text { text: "Audio original"; color: Theme.text-body; vertical-alignment: center; }
                                         ComboBox {
                                             model: root.export-audio-options;
                                             current-index <=> root.export-audio-choice;
@@ -2989,20 +2999,20 @@ export component RecoApp inherits Window {
                                         }
                                     }
                                     CheckBox {
-                                        text: "Audio cleanup (wind filter + leveler)";
+                                        text: "Limpiar audio (viento y volumen)";
                                         checked <=> root.export-audio-cleanup;
                                     }
                                     HorizontalLayout {
                                         spacing: 14px;
                                         CheckBox {
-                                            text: "Mute local audio";
+                                            text: "Silenciar la grabación";
                                             checked <=> root.export-mute-local;
                                             toggled => {
                                                 root.export-mute-local-changed(self.checked);
                                             }
                                         }
                                         CheckBox {
-                                            text: "Mute stream audio";
+                                            text: "Silenciar la emisión";
                                             enabled: root.export-stream-enabled;
                                             checked <=> root.export-mute-live;
                                             toggled => {
@@ -3012,16 +3022,16 @@ export component RecoApp inherits Window {
                                     }
                                     HorizontalLayout {
                                         spacing: 10px;
-                                        Text { text: "Commentary"; color: Theme.text-body; vertical-alignment: center; }
+                                        Text { text: "Comentarios"; color: Theme.text-body; vertical-alignment: center; }
                                         LineEdit {
                                             text <=> root.export-commentary-path;
-                                            placeholder-text: "Optional commentary audio file or URL";
+                                            placeholder-text: "Audio de comentarios: archivo o dirección (opcional)";
                                             horizontal-stretch: 1;
                                         }
                                     }
                                 }
                                 if root.export-stream-enabled: Text {
-                                    text: "Copies available AAC / MP3. Without source audio, the stream carries silence.";
+                                    text: "Copia el audio AAC / MP3. Si no hay, la emisión va en silencio.";
                                     color: Theme.text-muted;
                                     font-size: 12px;
                                     wrap: word-wrap;
@@ -3036,20 +3046,20 @@ export component RecoApp inherits Window {
                                         spacing: 4px;
                                         horizontal-stretch: 1;
                                         Text {
-                                            text: "Resolution";
+                                            text: "Resolución";
                                             color: Theme.text-body;
                                             font-size: 12px;
                                         }
 
                                         ComboBox {
-                                            model: ["1080p (1920x1080)", "720p (1280x720)", "2K (2560x1440)", "4K (3840x2160)", "Native panorama"];
+                                            model: ["1080p (1920x1080)", "720p (1280x720)", "2K (2560x1440)", "4K (3840x2160)", "Panorámica completa"];
                                             current-index: root.export-native-panorama ? 4
                                                 : root.export-width == 1280 ? 1
                                                 : root.export-width == 2560 ? 2
                                                 : root.export-width == 3840 ? 3
                                                 : 0;
                                             selected(v) => {
-                                                if (v == "Native panorama") {
+                                                if (v == "Panorámica completa") {
                                                     root.export-native-panorama = true;
                                                     root.export-autocam-enabled = false;
                                                     if (root.export-native-available) {
@@ -3080,7 +3090,7 @@ export component RecoApp inherits Window {
                                         spacing: 4px;
                                         Text {
                                             text: root.export-native-panorama && !root.export-native-available
-                                                ? "Unavailable"
+                                                ? "No disponible"
                                                 : root.export-width + " x " + root.export-height;
                                             color: root.export-native-panorama && !root.export-native-available
                                                 ? Theme.accent-error
@@ -3091,14 +3101,14 @@ export component RecoApp inherits Window {
                                 }
 
                                 if root.export-native-panorama && !root.export-native-available: Text {
-                                    text: root.export-native-error != "" ? root.export-native-error : "Native panorama is unavailable for this calibration.";
+                                    text: root.export-native-error != "" ? root.export-native-error : "La panorámica completa no está disponible con esta calibración.";
                                     color: Theme.accent-error;
                                     font-size: 12px;
                                     wrap: word-wrap;
                                 }
 
                                 if root.export-native-panorama && root.export-native-available && root.export-width > 4096 && root.export-codec == "h264": Text {
-                                    text: "Native width exceeds H.264 4096px limit: select HEVC or AV1.";
+                                    text: "Es demasiado ancho para H.264 (máximo 4096): elige HEVC o AV1.";
                                     color: Theme.accent-warn;
                                     font-size: 12px;
                                     wrap: word-wrap;
@@ -3112,7 +3122,7 @@ export component RecoApp inherits Window {
                                         spacing: 4px;
                                         horizontal-stretch: 1;
                                         Text {
-                                            text: "Codec";
+                                            text: "Códec";
                                             color: Theme.text-body;
                                             font-size: 12px;
                                         }
@@ -3132,16 +3142,16 @@ export component RecoApp inherits Window {
                                         spacing: 4px;
                                         horizontal-stretch: 1;
                                         Text {
-                                            text: "Quality";
+                                            text: "Calidad";
                                             color: Theme.text-body;
                                             font-size: 12px;
                                         }
 
                                         ComboBox {
-                                            model: ["fast", "balanced", "high"];
+                                            model: ["Rápida", "Equilibrada", "Alta"];
                                             current-index: root.export-quality == "fast" ? 0 : root.export-quality == "high" ? 2 : 1;
                                             selected(v) => {
-                                                root.export-quality = v;
+                                                root.export-quality = v == "Rápida" ? "fast" : v == "Alta" ? "high" : "balanced";
                                             }
                                         }
                                     }
@@ -3149,7 +3159,7 @@ export component RecoApp inherits Window {
 
                                 // Processing range (start/end with sliders and manual input)
                     if !root.network-active: Text {
-                                    text: "Processing range";
+                                    text: "Tramo que se exporta";
                                     color: Theme.text-body;
                                     font-size: 12px;
                                 }
@@ -3162,7 +3172,7 @@ export component RecoApp inherits Window {
                                         spacing: 3px;
                                         horizontal-stretch: 1;
                                         Text {
-                                            text: "Start (s)";
+                                            text: "Inicio (s)";
                                             color: Theme.text-muted;
                                             font-size: 12px;
                                         }
@@ -3192,7 +3202,7 @@ export component RecoApp inherits Window {
                                         spacing: 3px;
                                         horizontal-stretch: 1;
                                         Text {
-                                            text: "End (s)";
+                                            text: "Final (s)";
                                             color: Theme.text-muted;
                                             font-size: 12px;
                                         }
@@ -3221,18 +3231,18 @@ export component RecoApp inherits Window {
 
                                 if !root.network-active: Text {
                                     property <float> range-dur: root.export-end-secs - root.export-start-secs;
-                                    text: range-dur <= 0 ? "Duration: 0s (nothing to export)" : "Duration: " + round(range-dur * 10) / 10 + "s";
+                                    text: range-dur <= 0 ? "Duración: 0 s (nada que exportar)" : "Duración: " + round(range-dur * 10) / 10 + "s";
                                     color: range-dur <= 0 ? Theme.accent-error : Theme.text-muted;
                                     font-size: 12px;
                                 }
 
                                 if root.stream-count == 2 && root.has-two-cam-rig: CheckBox {
-                                    text: "Record replay (stacked raw input for re-stitching)";
+                                    text: "Guardar también el original sin procesar";
                                     checked <=> root.export-replay-enabled;
                                 }
 
                                 CheckBox {
-                                    text: "Save AI debug events (.jsonl for visualize_detections.py)";
+                                    text: "Guardar datos técnicos de la IA (.jsonl)";
                                     checked <=> root.export-events-enabled;
                                 }
 
@@ -3241,7 +3251,7 @@ export component RecoApp inherits Window {
                                     padding: 0;
                                     spacing: 8px;
                                     Text {
-                                        text: "AI Tracking";
+                                        text: "Seguimiento con IA";
                                         color: Theme.text-primary;
                                         font-size: 14px;
                                         font-weight: 600;
@@ -3250,7 +3260,7 @@ export component RecoApp inherits Window {
                                     }
 
                                     CheckBox {
-                                        text: "Enable";
+                                        text: "Activar";
                                         checked <=> root.export-autocam-enabled;
                                         enabled: root.ai-available && !root.export-native-panorama;
                                     }
@@ -3264,7 +3274,7 @@ export component RecoApp inherits Window {
                                 }
 
                                 if root.export-native-panorama: Text {
-                                    text: "AI tracking is disabled in Native panorama mode (fixed full-court pose).";
+                                    text: "El seguimiento no funciona con «Panorámica completa». Elige otra resolución.";
                                     color: Theme.text-muted;
                                     font-size: 12px;
                                     wrap: word-wrap;
@@ -3278,13 +3288,13 @@ export component RecoApp inherits Window {
                                         padding: 0;
                                         LineEdit {
                                             text: root.export-model-path;
-                                            placeholder-text: "Pick a YOLO ONNX model…";
+                                            placeholder-text: "Elige un modelo YOLO ONNX…";
                                             read-only: true;
                                             horizontal-stretch: 1;
                                         }
 
                                         Button {
-                                            text: "Model…";
+                                            text: "Modelo…";
                                             clicked => {
                                                 root.pick-export-model();
                                             }
@@ -3295,7 +3305,7 @@ export component RecoApp inherits Window {
                         // detector never attaches and the export silently
                         // produces no tracking. Warn and block Start below.
                         if root.export-model-path == "": Text {
-                                        text: "⚠ Pick a model - AI tracking needs one, and export is blocked until you do.";
+                                        text: "⚠ Elige un modelo: el seguimiento lo necesita y no podrás exportar sin él.";
                                         color: Theme.accent-warn;
                                         font-size: 12px;
                                         wrap: word-wrap;
@@ -3309,16 +3319,16 @@ export component RecoApp inherits Window {
                                             spacing: 4px;
                                             horizontal-stretch: 1;
                                             Text {
-                                                text: "Tracking mode";
+                                                text: "Qué sigue";
                                                 color: Theme.text-body;
                                                 font-size: 12px;
                                             }
 
                                             ComboBox {
-                                                model: ["field", "ball", "sweep"];
+                                                model: ["Jugadores", "Balón", "Barrido"];
                                                 current-index: root.export-tracking-mode == "ball" ? 1 : root.export-tracking-mode == "sweep" ? 2 : 0;
                                                 selected(v) => {
-                                                    root.export-tracking-mode = v;
+                                                    root.export-tracking-mode = v == "Balón" ? "ball" : v == "Barrido" ? "sweep" : "field";
                                                 }
                                             }
                                         }
@@ -3327,7 +3337,7 @@ export component RecoApp inherits Window {
                                             spacing: 4px;
                                             horizontal-stretch: 1;
                                             Text {
-                                                text: "Detect every N frames";
+                                                text: "Analizar cada N fotogramas";
                                                 color: Theme.text-body;
                                                 font-size: 12px;
                                             }
@@ -3346,17 +3356,17 @@ export component RecoApp inherits Window {
                         VerticalLayout {
                                         spacing: 4px;
                                         Text {
-                                            text: "Style preset";
+                                            text: "Estilo de cámara";
                                             color: Theme.text-body;
                                             font-size: 12px;
                                         }
 
                                         ComboBox {
-                                            model: ["broadcast", "action", "frame_all", "calm"];
+                                            model: ["Televisión", "Acción", "Todo el equipo", "Tranquila"];
                                             current-index: root.export-panner-preset == "action" ? 1 : root.export-panner-preset == "frame_all" ? 2 : root.export-panner-preset == "calm" ? 3 : 0;
                                             selected(v) => {
-                                                root.export-panner-preset = v;
-                                                root.apply-panner-preset(v);
+                                                root.export-panner-preset = v == "Televisión" ? "broadcast" : v == "Acción" ? "action" : v == "Todo el equipo" ? "frame_all" : "calm";
+                                                root.apply-panner-preset(root.export-panner-preset);
                                             }
                                         }
                                     }
@@ -3370,16 +3380,16 @@ export component RecoApp inherits Window {
                                             spacing: 4px;
                                             horizontal-stretch: 1;
                                             Text {
-                                                text: "Framing";
+                                                text: "Encuadre";
                                                 color: Theme.text-body;
                                                 font-size: 12px;
                                             }
 
                                             ComboBox {
-                                                model: ["action", "frame_all"];
+                                                model: ["Acción", "Todo el equipo"];
                                                 current-index: root.export-framing == "frame_all" ? 1 : 0;
                                                 selected(v) => {
-                                                    root.export-framing = v;
+                                                    root.export-framing = v == "Todo el equipo" ? "frame_all" : "action";
                                                 }
                                             }
                                         }
@@ -3388,13 +3398,13 @@ export component RecoApp inherits Window {
                                             spacing: 4px;
                                             horizontal-stretch: 1;
                                             Text {
-                                                text: "Pitch";
+                                                text: "Movimiento vertical";
                                                 color: Theme.text-body;
                                                 font-size: 12px;
                                             }
 
                                             CheckBox {
-                                                text: "Lock (horizontal-only)";
+                                                text: "Bloquear (solo horizontal)";
                                                 checked <=> root.export-lock-pitch;
                                             }
                                         }
@@ -3402,7 +3412,7 @@ export component RecoApp inherits Window {
 
                                     // Zero disables lookahead. Auto-falls back to two-pass when memory is constrained.
                         LabeledSlider {
-                                        label: "Lookahead (smoothness)";
+                                        label: "Anticipación (suavidad)";
                                         minimum: 0.0;
                                         maximum: 10.0;
                                         value <=> root.export-lookahead-secs;
@@ -3411,7 +3421,7 @@ export component RecoApp inherits Window {
                                     }
 
                                     panner-advanced := SectionHeader {
-                                        title: "Advanced panner";
+                                        title: "Ajustes avanzados";
                                         expanded: false;
                                     }
 
@@ -3426,16 +3436,16 @@ export component RecoApp inherits Window {
                                                 spacing: 4px;
                                                 horizontal-stretch: 1;
                                                 Text {
-                                                    text: "Cluster mode";
+                                                    text: "Cómo elige el grupo";
                                                     color: Theme.text-body;
                                                     font-size: 12px;
                                                 }
 
                                                 ComboBox {
-                                                    model: ["density", "trimmed_mean"];
+                                                    model: ["Donde hay más", "Centro del grupo"];
                                                     current-index: root.export-cluster-mode == "trimmed_mean" ? 1 : 0;
                                                     selected(v) => {
-                                                        root.export-cluster-mode = v;
+                                                        root.export-cluster-mode = v == "Centro del grupo" ? "trimmed_mean" : "density";
                                                     }
                                                 }
                                             }
@@ -3444,7 +3454,7 @@ export component RecoApp inherits Window {
                                                 spacing: 4px;
                                                 horizontal-stretch: 1;
                                                 LabeledSlider {
-                                                    label: "Ball weight";
+                                                    label: "Peso del balón";
                                                     minimum: 0.0;
                                                     maximum: 1.0;
                                                     value <=> root.export-ball-weight;
@@ -3454,7 +3464,7 @@ export component RecoApp inherits Window {
                                         }
 
                                         LabeledSlider {
-                                            label: "Cluster bandwidth";
+                                            label: "Tamaño del grupo";
                                             minimum: 0.1;
                                             maximum: 0.6;
                                             value <=> root.export-cluster-bandwidth;
@@ -3463,7 +3473,7 @@ export component RecoApp inherits Window {
                                         }
 
                                         LabeledSlider {
-                                            label: "Dead-zone";
+                                            label: "Zona muerta";
                                             minimum: 0.0;
                                             maximum: 0.5;
                                             value <=> root.export-dead-zone;
@@ -3472,7 +3482,7 @@ export component RecoApp inherits Window {
                                         }
 
                                         Text {
-                                            text: "Field of view (degrees)";
+                                            text: "Zoom (grados; menos = más cerca)";
                                             color: Theme.text-body;
                                             font-size: 12px;
                                         }
@@ -3481,7 +3491,7 @@ export component RecoApp inherits Window {
                                             spacing: 10px;
                                             padding: 0;
                                             LabeledSlider {
-                                                label: "Tight";
+                                                label: "Cerrado";
                                                 minimum: root.export-framing == "frame_all" ? 0.0 : 10.0;
                                                 maximum: root.export-framing == "frame_all" ? 180.0 : 40.0;
                                                 value <=> root.export-fov-tight;
@@ -3489,7 +3499,7 @@ export component RecoApp inherits Window {
                                             }
 
                                             LabeledSlider {
-                                                label: "Default";
+                                                label: "Normal";
                                                 minimum: 20.0;
                                                 maximum: 60.0;
                                                 value <=> root.export-fov-default;
@@ -3497,7 +3507,7 @@ export component RecoApp inherits Window {
                                             }
 
                                             LabeledSlider {
-                                                label: "Wide";
+                                                label: "Abierto";
                                                 minimum: root.export-framing == "frame_all" ? 0.0 : 40.0;
                                                 maximum: root.export-framing == "frame_all" ? 180.0 : 90.0;
                                                 value <=> root.export-fov-wide;
@@ -3506,7 +3516,7 @@ export component RecoApp inherits Window {
                                         }
 
                                         if root.export-framing == "frame_all": LabeledSlider {
-                                            label: "Margin";
+                                            label: "Margen";
                                             minimum: 0.0;
                                             maximum: 20.0;
                                             value <=> root.export-frame-all-margin;
@@ -3533,7 +3543,7 @@ export component RecoApp inherits Window {
                             }
 
                             Button {
-                                text: "Cancel";
+                                text: "Cancelar";
                                 clicked => {
                                     root.export-dialog-open = false;
                                     root.export-error-text = "";
@@ -3541,7 +3551,7 @@ export component RecoApp inherits Window {
                             }
 
                             Button {
-                                text: root.network-active ? (root.export-stream-enabled ? "Record and stream" : "Start recording") : (root.export-stream-enabled ? "Export and stream" : "Start export");
+                                text: root.network-active ? (root.export-stream-enabled ? "Grabar y emitir" : "Empezar a grabar") : (root.export-stream-enabled ? "Exportar y emitir" : "Empezar a exportar");
                                 primary: true;
                             // Block when AI tracking is on but no model is
                             // picked - otherwise the export runs with no
@@ -3572,7 +3582,7 @@ export component RecoApp inherits Window {
                         HorizontalLayout {
                             spacing: 10px;
                             Text {
-                                text: "Browse Lens Profiles";
+                                text: "Buscar perfiles de lente";
                                 color: Theme.text-primary;
                                 font-size: 16px;
                                 font-weight: 600;
@@ -3581,25 +3591,25 @@ export component RecoApp inherits Window {
                             }
 
                             Text {
-                                text: "Apply to:";
+                                text: "Aplicar a:";
                                 color: Theme.text-secondary;
                                 font-size: 12px;
                                 vertical-alignment: center;
                             }
 
                             ComboBox {
-                                model: ["Both", "Left", "Right"];
-                                current-value: root.lens-pick-side == "left" ? "Left" : root.lens-pick-side == "right" ? "Right" : "Both";
+                                model: ["Ambas", "Izquierda", "Derecha"];
+                                current-value: root.lens-pick-side == "left" ? "Izquierda" : root.lens-pick-side == "right" ? "Derecha" : "Ambas";
                                 width: 80px;
                                 selected(v) => {
-                                    root.lens-pick-side = v == "Left" ? "left" : v == "Right" ? "right" : "both";
+                                    root.lens-pick-side = v == "Izquierda" ? "left" : v == "Derecha" ? "right" : "both";
                                 }
                             }
                         }
 
                         LineEdit {
                             text <=> root.lens-search-query;
-                            placeholder-text: "Search by camera, lens, resolution...";
+                            placeholder-text: "Busca por cámara, lente, resolución...";
                             edited(text) => {
                                 root.lens-search-changed(text);
                             }
@@ -3612,13 +3622,13 @@ export component RecoApp inherits Window {
                                 spacing: 2px;
 
                                 if root.lens-search-results.length == 0 && root.lens-search-query != "": Text {
-                                    text: "No profiles match your search.";
+                                    text: "Ningún perfil coincide.";
                                     color: Theme.text-muted;
                                     font-size: 12px;
                                 }
 
                                 if root.lens-search-query == "": Text {
-                                    text: "Type to search across 4200+ camera profiles.";
+                                    text: "Escribe para buscar entre más de 4200 perfiles.";
                                     color: Theme.text-muted;
                                     font-size: 12px;
                                 }
@@ -3656,14 +3666,14 @@ export component RecoApp inherits Window {
                             spacing: 8px;
                             alignment: end;
                             Button {
-                                text: "Load from file...";
+                                text: "Cargar de un archivo...";
                                 clicked => {
                                     root.lens-pick-file();
                                 }
                             }
 
                             Button {
-                                text: "Close";
+                                text: "Cerrar";
                                 clicked => {
                                     root.lens-picker-open = false;
                                 }
@@ -3694,7 +3704,7 @@ export component RecoApp inherits Window {
                     border-width: 1px;
                     border-color: Theme.border-mid;
                     guard-label := Text {
-                        text: "Finish in the file picker window…";
+                        text: "Termina en la ventana de archivos…";
                         color: Theme.text-primary;
                         horizontal-alignment: center;
                         font-size: 14px;

@@ -15,6 +15,7 @@ mod calibration_edit_tests;
 mod calibration_job;
 mod cameras;
 mod coverage_worker;
+mod es;
 mod export;
 mod field_editor;
 mod gopro;
@@ -424,7 +425,7 @@ struct AppState {
 /// Returns `(status_text, any_detector_available)`.
 fn ai_capability_summary() -> (String, bool) {
     #[cfg(not(feature = "autocam"))]
-    return ("AI: disabled (build without autocam feature)".into(), false);
+    return ("IA: desactivada en esta versión".into(), false);
 
     #[cfg(feature = "autocam")]
     {
@@ -444,7 +445,7 @@ fn ai_capability_summary() -> (String, bool) {
                 .as_ref()
                 .and_then(|p| p.errors.first().cloned())
                 .unwrap_or_else(|| "no inference backends compiled or loaded".into());
-            return (format!("AI: unavailable ({reason})"), false);
+            return (format!("IA: no disponible ({reason})"), false);
         }
         (format!("AI providers: {}", active.join(", ")), true)
     }
@@ -916,10 +917,10 @@ impl AppState {
     /// the current preview running.
     fn validate_preview_calibration(&self, cal: &Calibration) -> Result<(), String> {
         if self.shared_gpu.is_none() {
-            return Err("GPU preview unavailable".into());
+            return Err("Vista previa no disponible".into());
         }
         cal.validate()
-            .map_err(|e| format!("Invalid calibration: {e}"))?;
+            .map_err(|e| format!("Calibración no válida: {}", crate::es::text(&e.to_string())))?;
         Ok(())
     }
 
@@ -971,7 +972,9 @@ impl AppState {
             self.unload_pipeline();
             if let Some(app) = app {
                 self.sync_unloaded_preview_ui(app);
-                app.set_status_text("File changed - re-calibrate or load calibration".into());
+                app.set_status_text(
+                    "El vídeo ha cambiado: recalibra o carga una calibración".into(),
+                );
             }
         }
         self.review_calibration = None;
@@ -1012,10 +1015,10 @@ impl AppState {
             self.clear_review_calibration(app);
             if left {
                 app.set_left_path("".into());
-                app.set_status_text("Left video cleared. Calibration preserved.".into());
+                app.set_status_text("Vídeo izquierdo quitado. Se conserva la calibración.".into());
             } else {
                 app.set_right_path("".into());
-                app.set_status_text("Right video cleared. Calibration preserved.".into());
+                app.set_status_text("Vídeo derecho quitado. Se conserva la calibración.".into());
             }
             self.sync_unloaded_preview_ui(app);
             sync_segments(self, app);
@@ -1048,9 +1051,9 @@ impl AppState {
             Err(std::sync::mpsc::TryRecvError::Empty) => {
                 if job.is_cancelled()
                     && let Some(app) = app_weak.upgrade()
-                    && app.get_calibration_step() != "Stopping…"
+                    && app.get_calibration_step() != "Parando…"
                 {
-                    app.set_calibration_step("Stopping…".into());
+                    app.set_calibration_step("Parando…".into());
                 }
                 return false;
             }
@@ -1067,7 +1070,7 @@ impl AppState {
                 && cancelled
                 && let Some(app) = app_weak.upgrade()
             {
-                app.set_status_text("Calibration cancelled".into());
+                app.set_status_text("Calibración cancelada".into());
             }
             log::info!("Discarded calibration result for superseded inputs or settings");
             return true;
@@ -1077,8 +1080,8 @@ impl AppState {
             Err(_) => {
                 self.toasts.push(
                     Severity::Error,
-                    "Calibration stopped",
-                    "The worker stopped without a result. You can retry calibration.",
+                    "Calibración parada",
+                    "Se ha parado sin resultado. Puedes volver a intentarlo.",
                 );
                 if let Some(app) = app_weak.upgrade() {
                     crate::toast::sync_to_ui(&self.toasts, &app);
@@ -1122,7 +1125,7 @@ impl AppState {
         let gpu = self
             .shared_gpu
             .as_ref()
-            .ok_or("GPU preview unavailable")?
+            .ok_or("Vista previa no disponible")?
             .clone();
         let mut bridge = PreviewBridge::new(
             gpu,
@@ -1131,7 +1134,12 @@ impl AppState {
             PREVIEW_WIDTH_DEFAULT,
             PREVIEW_HEIGHT_DEFAULT,
         )
-        .map_err(|e| format!("GPU init error: {e}"))?;
+        .map_err(|e| {
+            format!(
+                "Error al iniciar la gráfica: {}",
+                crate::es::text(&e.to_string())
+            )
+        })?;
         bridge.session_mut().set_show_seam_line(
             self.show_seam_line
                 && cal
@@ -1215,14 +1223,17 @@ impl AppState {
         app.set_cal_dirty(true);
         self.sync_calibration_controls(app);
         field_editor::sync(self, app);
-        app.set_status_text("Calibration updated".into());
+        app.set_status_text("Calibración actualizada".into());
         self.sync_schedule();
     }
 
     fn report_calibration_error(&mut self, app: &RecoApp, error: impl std::fmt::Display) {
         self.sync_calibration_controls(app);
-        self.toasts
-            .push(Severity::Error, "Calibration unchanged", error.to_string());
+        self.toasts.push(
+            Severity::Error,
+            "La calibración no ha cambiado",
+            error.to_string(),
+        );
         self.sync_toasts(app);
     }
 
@@ -1355,7 +1366,7 @@ impl AppState {
     /// Write the current (edited) calibration back to disk with metadata and archive history.
     fn save_calibration(&mut self) -> Result<(), String> {
         let (Some(cal), Some(path)) = (&self.calibration, &self.calibration_path) else {
-            return Err("No calibration or path to save".into());
+            return Err("No hay calibración o ruta para guardar".into());
         };
         let metadata = self.calibration_save_metadata();
         let saved = reco_io::calibration_archive::save_with_archive(cal, path, metadata)
@@ -1397,11 +1408,15 @@ impl AppState {
     /// Note that post-validation preview failures release the previous preview pipeline
     /// before attempting to open the replacement, while keeping `self.calibration` unchanged.
     fn load_calibration(&mut self, path: PathBuf) -> Result<bool, String> {
-        let cal =
-            Calibration::from_file(&path).map_err(|e| format!("Calibration load error: {e}"))?;
+        let cal = Calibration::from_file(&path).map_err(|e| {
+            format!(
+                "No se pudo cargar la calibración: {}",
+                crate::es::text(&e.to_string())
+            )
+        })?;
         if cal.projection.camera_count() > 2 {
             return Err(format!(
-                "This calibration uses {} cameras, which the desktop GUI does not support yet (max 2). Use the `reco stitch` CLI instead.",
+                "Esta calibración usa {} cámaras y la app admite como máximo 2.",
                 cal.projection.camera_count()
             ));
         }
@@ -1450,9 +1465,7 @@ impl AppState {
                 .ok_or("No input dimensions")?
                 .to_vec();
             if sizes.len() != cal.projection.camera_count() {
-                return Err(
-                    "Disconnect live inputs before changing the input stream count.".into(),
-                );
+                return Err("Desconecta el directo antes de cambiar el número de cámaras.".into());
             }
             self.validate_preview_calibration(cal)?;
             // Release the previous GPU bridge before building its replacement
@@ -1486,12 +1499,15 @@ impl AppState {
         }
         let inputs = self
             .selected_inputs(cal)
-            .ok_or("Select the calibration's video inputs")?;
+            .ok_or("Elige los vídeos de esta calibración")?;
 
         self.validate_preview_calibration(cal)?;
-        let sync = cal
-            .frame_sync()
-            .map_err(|e| format!("Invalid calibration sync: {e}"))?;
+        let sync = cal.frame_sync().map_err(|e| {
+            format!(
+                "Sincronización no válida: {}",
+                crate::es::text(&e.to_string())
+            )
+        })?;
 
         self.release_preview_resources();
 
@@ -1503,7 +1519,12 @@ impl AppState {
                 sync,
                 &self.decoder_cleanup,
             )
-            .map_err(|e| format!("Video open error: {e}"))?;
+            .map_err(|e| {
+                format!(
+                    "No se pudo abrir el vídeo: {}",
+                    crate::es::text(&e.to_string())
+                )
+            })?;
 
         if let Some(frame) = start_frame.filter(|&frame| frame > 0) {
             playback
@@ -1591,7 +1612,7 @@ impl AppState {
             let _ = self.poll_coverage_worker();
             if !self.clamp_targets() || !self.can_deliver_recording_frame() {
                 return Err(
-                    "Coverage is unavailable for the current calibration; fix geometry or disable constrained look before recording."
+                    "Esta calibración no permite limitar la vista. Desactiva «No salirse de la imagen» antes de grabar."
                         .into(),
                 );
             }
@@ -1612,7 +1633,12 @@ impl AppState {
         let encoder = reco_io::ffmpeg::encoder::VideoEncoder::open_rendered(
             &path, rec_w, rec_h, fps_r, &config,
         )
-        .map_err(|e| format!("Failed to start recording: {e}"))?;
+        .map_err(|e| {
+            format!(
+                "No se pudo empezar a grabar: {}",
+                crate::es::text(&e.to_string())
+            )
+        })?;
         let enc_name = encoder.encoder_name().to_owned();
 
         let bridge = self.bridge.as_mut().ok_or("No pipeline")?;
@@ -1626,7 +1652,10 @@ impl AppState {
             reco_core::session::SinkOptions::threaded(4),
         ) {
             let _ = std::fs::remove_file(&path);
-            return Err(format!("Failed to attach recording sink: {e}"));
+            return Err(format!(
+                "No se pudo preparar la grabación: {}",
+                crate::es::text(&e.to_string())
+            ));
         }
 
         log::info!(
@@ -1716,7 +1745,7 @@ impl AppState {
                 } else {
                     log::warn!("Recording stopped with 0 frames");
                 }
-                Err("No frames were recorded.".into())
+                Err("No se ha grabado ningún fotograma.".into())
             }
             None => {
                 log::info!("Recording stopped: {frames} frames to {}", path.display());
@@ -1762,7 +1791,7 @@ impl AppState {
     }
 
     fn sync_coverage_status(&mut self, app: &RecoApp) {
-        const WORKER_ERROR_STATUS: &str = "Coverage unavailable: background worker crashed; edit geometry or toggle Constrained Look to retry.";
+        const WORKER_ERROR_STATUS: &str = "Límites de imagen no disponibles. Desactiva y activa «No salirse de la imagen» para reintentarlo.";
         if let Some(show) = self.coverage_worker_error_status_update.take() {
             if show {
                 app.set_status_text(WORKER_ERROR_STATUS.into());
@@ -1845,8 +1874,8 @@ impl AppState {
                     self.coverage_worker_failed_rev = Some(rev);
                     self.toasts.push(
                         Severity::Error,
-                        "Coverage unavailable",
-                        "Background coverage worker crashed repeatedly; constrained look is unavailable until geometry or viewport changes.",
+                        "Límites de imagen no disponibles",
+                        "No se pudieron calcular los límites de la imagen. Vuelve a cargar tu cámara para reintentarlo.",
                     );
                     self.coverage_worker_error_status_update = Some(true);
                     self.coverage_error_reported = true;
@@ -1897,7 +1926,7 @@ impl AppState {
         if let Err(e) = self.playback.prepare_preview(session) {
             if let Some(emit) = self
                 .render_error_throttle
-                .record_args(format_args!("Preview preparation failed: {e}"))
+                .record_args(format_args!("No se pudo preparar la vista previa: {e}"))
             {
                 log::error!("Preview preparation failed: {e}{}", emit.suffix());
             }
@@ -1951,7 +1980,7 @@ impl AppState {
                 Err(e) => {
                     if let Some(emit) = self
                         .render_error_throttle
-                        .record_args(format_args!("Lens preview error: {e}"))
+                        .record_args(format_args!("Error en la vista de la lente: {e}"))
                     {
                         log::error!("Lens preview error: {e}{}", emit.suffix());
                     }
@@ -1992,7 +2021,7 @@ impl AppState {
                     self.recording_error = Some(e.to_string());
                 } else if let Some(emit) = self
                     .render_error_throttle
-                    .record_args(format_args!("Render error: {e}"))
+                    .record_args(format_args!("Error al mostrar la imagen: {e}"))
                 {
                     log::error!("Render error: {e}{}", emit.suffix());
                 }
@@ -2059,7 +2088,7 @@ impl AppState {
             Err(error) => {
                 self.sync_calibration_controls(app);
                 self.toasts
-                    .push(Severity::Error, "Invalid sync offset", error);
+                    .push(Severity::Error, "Desfase no válido", error);
                 self.sync_toasts(app);
                 return false;
             }
@@ -2100,7 +2129,8 @@ impl AppState {
             })();
             if let Err(error) = result {
                 self.sync_calibration_controls(app);
-                self.toasts.push(Severity::Error, "Sync unchanged", error);
+                self.toasts
+                    .push(Severity::Error, "El desfase no ha cambiado", error);
                 self.sync_toasts(app);
                 return false;
             }
@@ -2169,8 +2199,11 @@ impl AppState {
             if let Some(input) = input {
                 input.reorder(to, from);
             }
-            self.toasts
-                .push(Severity::Error, "Could not reopen reordered inputs", error);
+            self.toasts.push(
+                Severity::Error,
+                "No se pudieron reabrir los vídeos en el nuevo orden",
+                error,
+            );
             self.sync_toasts(app);
             return;
         }
@@ -2256,8 +2289,11 @@ impl AppState {
             Err(error) => {
                 if !self.coverage_error_reported {
                     log::error!("Cannot fit preview: {error}");
-                    self.toasts
-                        .push(Severity::Error, "Coverage unavailable", error.to_string());
+                    self.toasts.push(
+                        Severity::Error,
+                        "Límites de imagen no disponibles",
+                        error.to_string(),
+                    );
                     self.coverage_error_reported = true;
                 }
                 // Valid geometry remains editable even when no covered viewport exists;
@@ -2298,7 +2334,7 @@ fn begin_file_dialog<T, F, B, A>(
         let mut s = state.borrow_mut();
         if s.file_dialog_open {
             if let Some(app) = app_weak.upgrade() {
-                app.set_status_text("Finish the current file selection first".into());
+                app.set_status_text("Termina antes de elegir el archivo".into());
             }
             return;
         }
@@ -2465,15 +2501,15 @@ fn set_lens_profile_props(
         app.set_lens_left_camera(info.camera.clone().into());
         app.set_lens_left_source(profile_source_label(info).into());
     } else {
-        app.set_lens_left_camera("Unknown".into());
-        app.set_lens_left_source("Unknown".into());
+        app.set_lens_left_camera("Desconocida".into());
+        app.set_lens_left_source("Desconocida".into());
     }
     if let Some(info) = &right {
         app.set_lens_right_camera(info.camera.clone().into());
         app.set_lens_right_source(profile_source_label(info).into());
     } else {
-        app.set_lens_right_camera("Unknown".into());
-        app.set_lens_right_source("Unknown".into());
+        app.set_lens_right_camera("Desconocida".into());
+        app.set_lens_right_source("Desconocida".into());
     }
 
     app.set_lens_info_available(left.is_some() || right.is_some());
@@ -2527,7 +2563,7 @@ fn sync_recent_paths(settings: &settings::GuiSettings, app: &RecoApp) {
 
 fn input_label(input: &reco_io::FileInput) -> String {
     if input.is_chained() {
-        format!("{} ({} segments)", display_name(input.first()), input.len())
+        format!("{} ({} partes)", display_name(input.first()), input.len())
     } else {
         display_name(input.first())
     }
@@ -2750,6 +2786,8 @@ fn main() -> anyhow::Result<()> {
 
     let mut gpu = select_preview_gpu()?;
     let app = RecoApp::new()?;
+    // The context menu of text boxes comes from Slint itself.
+    let _ = slint::select_bundled_translation("es");
     let mut user_settings = crate::settings::GuiSettings::load();
     if user_settings.telemetry_client_id.is_none() {
         user_settings.telemetry_client_id = Some(uuid::Uuid::new_v4().to_string());
@@ -2776,7 +2814,7 @@ fn main() -> anyhow::Result<()> {
         }
     }
     if gpu.is_none() {
-        app.set_status_text("GPU preview unavailable".into());
+        app.set_status_text("Vista previa no disponible".into());
     }
     state.borrow_mut().shared_gpu = gpu;
 
@@ -2965,9 +3003,9 @@ fn main() -> anyhow::Result<()> {
         move || {
             let side = if left { "Left" } else { "Right" };
             let title = if left {
-                "Select left camera video(s)"
+                "Elige el vídeo o los vídeos"
             } else {
-                "Select right camera video(s)"
+                "Elige los vídeos de la cámara derecha"
             };
             begin_file_dialog(
                 &state_ref,
@@ -3029,7 +3067,7 @@ fn main() -> anyhow::Result<()> {
             &app_weak,
             || {
                 let task = rfd::AsyncFileDialog::new()
-                    .set_title("Select calibration JSON")
+                    .set_title("Elige la calibración (JSON)")
                     .add_filter("JSON", &["json", "JSON"])
                     .pick_file();
                 async move { task.await.map(file_handle_to_path) }
@@ -3050,7 +3088,8 @@ fn main() -> anyhow::Result<()> {
             Err(error) => {
                 if let Some(app) = app_weak.upgrade() {
                     let mut s = state_ref.borrow_mut();
-                    s.toasts.push(Severity::Error, "Camera not loaded", error);
+                    s.toasts
+                        .push(Severity::Error, "No se pudo cargar la cámara", error);
                     s.sync_toasts(&app);
                 }
             }
@@ -3069,8 +3108,8 @@ fn main() -> anyhow::Result<()> {
             &app_weak,
             || {
                 let task = rfd::AsyncFileDialog::new()
-                    .set_title("Select the GoPro 360 video(s)")
-                    .add_filter("Video", &["mp4", "MP4", "mov", "MOV"])
+                    .set_title("Elige los vídeos 360 de la GoPro")
+                    .add_filter("Vídeo", &["mp4", "MP4", "mov", "MOV"])
                     .pick_files();
                 async move { task.await.map(file_handles_to_paths) }
             },
@@ -3142,7 +3181,7 @@ fn main() -> anyhow::Result<()> {
             let mut s = state_ref.borrow_mut();
             s.toasts.push(
                 Severity::Error,
-                "GoPro video not prepared",
+                "No se pudo preparar el vídeo de la GoPro",
                 error.to_string(),
             );
             s.sync_toasts(&app);
@@ -3221,7 +3260,7 @@ fn main() -> anyhow::Result<()> {
             app.set_lens_dirty(false);
             app.set_calibration_path("".into());
             s.sync_unloaded_preview_ui(&app);
-            app.set_status_text("Calibration cleared".into());
+            app.set_status_text("Calibración quitada".into());
         }
         s.sync_schedule();
     });
@@ -3390,8 +3429,11 @@ fn main() -> anyhow::Result<()> {
         if let Err(err) = logging::open_logs_folder_with(logging::log_dir(), |p| open::that(p)) {
             log::warn!("{err}");
             let mut s = state_ref.borrow_mut();
-            s.toasts
-                .push(Severity::Warn, "Could not open logs folder", err);
+            s.toasts.push(
+                Severity::Warn,
+                "No se pudo abrir la carpeta de registros",
+                err,
+            );
             if let Some(app) = app_weak.upgrade() {
                 s.sync_toasts(&app);
             }
@@ -3415,7 +3457,7 @@ fn main() -> anyhow::Result<()> {
             &app_weak,
             || {
                 let task = rfd::AsyncFileDialog::new()
-                    .set_title("Select YOLO ONNX model")
+                    .set_title("Elige el modelo YOLO (ONNX)")
                     .add_filter("ONNX", &["onnx"])
                     .pick_file();
                 async move { task.await.map(file_handle_to_path) }
@@ -3436,7 +3478,7 @@ fn main() -> anyhow::Result<()> {
             &app_weak,
             || {
                 let task = rfd::AsyncFileDialog::new()
-                    .set_title("Select default recording folder")
+                    .set_title("Elige la carpeta de grabación")
                     .pick_folder();
                 async move { task.await.map(file_handle_to_path) }
             },
@@ -3465,7 +3507,7 @@ fn main() -> anyhow::Result<()> {
         if s.calibration_job.is_some()
             && let Some(app) = app_weak.upgrade()
         {
-            app.set_calibration_step("Stopping…".into());
+            app.set_calibration_step("Parando…".into());
         }
     });
 
@@ -3488,8 +3530,8 @@ fn main() -> anyhow::Result<()> {
             } else {
                 s.toasts.push(
                     Severity::Warn,
-                    "Calibration discarded",
-                    "Inputs changed. Run calibration again.",
+                    "Calibración descartada",
+                    "Los vídeos han cambiado. Calibra otra vez.",
                 );
                 if let Some(app) = app_weak.upgrade() {
                     s.sync_toasts(&app);
@@ -3536,8 +3578,8 @@ fn main() -> anyhow::Result<()> {
         app.set_calibrating(true);
         app.set_calibration_needs_review(false);
         app.set_calibration_review_summary("".into());
-        app.set_calibration_step("Starting...".into());
-        app.set_status_text("Auto-calibrating...".into());
+        app.set_calibration_step("Empezando…".into());
+        app.set_status_text("Calibrando…".into());
 
         let interrupted = Arc::new(AtomicBool::new(false));
         let (tx, rx) = std::sync::mpsc::channel();
@@ -3604,8 +3646,10 @@ fn main() -> anyhow::Result<()> {
                         if !active.load(Ordering::Relaxed)
                             && let Some(app) = weak.upgrade()
                         {
-                            app.set_calibration_step(step_name.into());
-                            app.set_status_text(format!("Calibrating: {detail}").into());
+                            app.set_calibration_step(crate::es::step(&step_name).into());
+                            app.set_status_text(
+                                format!("Calibrando: {}", crate::es::text(&detail)).into(),
+                            );
                         }
                     })
                     .ok();
@@ -3874,21 +3918,21 @@ fn main() -> anyhow::Result<()> {
                 log::error!("Save calibration: {e}");
                 let mut s = state_ref.borrow_mut();
                 if let Some(app) = app_weak.upgrade() {
-                    app.set_status_text("Save failed".into());
-                    s.toasts.push(Severity::Error, "Save failed", e);
+                    app.set_status_text("No se pudo guardar".into());
+                    s.toasts.push(Severity::Error, "No se pudo guardar", e);
                     s.sync_toasts(&app);
                 }
             }
             Ok(()) => {
                 let mut s = state_ref.borrow_mut();
                 if let Some(app) = app_weak.upgrade() {
-                    app.set_status_text("Calibration saved".into());
+                    app.set_status_text("Calibración guardada".into());
                     // Clear BOTH dirty flags: the Save button is shown on
                     // `cal-dirty || lens-dirty`, so leaving lens-dirty set
                     // kept the button visible after a successful save.
                     app.set_cal_dirty(false);
                     app.set_lens_dirty(false);
-                    s.toasts.push(Severity::Info, "Calibration saved", "");
+                    s.toasts.push(Severity::Info, "Calibración guardada", "");
                     s.sync_toasts(&app);
                 }
             }
@@ -4076,7 +4120,7 @@ fn main() -> anyhow::Result<()> {
             &app_weak,
             || {
                 let task = rfd::AsyncFileDialog::new()
-                    .set_title("Load lens profile JSON")
+                    .set_title("Cargar perfil de lente (JSON)")
                     .add_filter("JSON", &["json"])
                     .pick_file();
                 async move { task.await.map(file_handle_to_path) }
@@ -4104,7 +4148,7 @@ fn main() -> anyhow::Result<()> {
                     app.set_lens_info_available(true);
                     s.toasts.push(
                         crate::toast::Severity::Info,
-                        "Lens profile loaded",
+                        "Perfil de lente cargado",
                         path.display().to_string(),
                     );
                     s.sync_toasts(&app);
@@ -4115,7 +4159,7 @@ fn main() -> anyhow::Result<()> {
                     if let Some(app) = app_weak.upgrade() {
                         s.toasts.push(
                             crate::toast::Severity::Error,
-                            "Failed to load lens profile",
+                            "No se pudo cargar el perfil de lente",
                             e.to_string(),
                         );
                         s.sync_toasts(&app);
@@ -4168,8 +4212,8 @@ fn main() -> anyhow::Result<()> {
             s.lens_preview_active = false;
             s.toasts.push(
                 crate::toast::Severity::Info,
-                "Lens preview unavailable",
-                "Single-camera lens preview requires a 1- or 2-camera rig with separate streams.",
+                "Vista de la lente no disponible",
+                "Esta vista necesita una o dos cámaras con vídeos separados.",
             );
             s.sync_toasts(&app);
             return;
@@ -4178,8 +4222,8 @@ fn main() -> anyhow::Result<()> {
             app.set_lens_preview_active(false);
             s.toasts.push(
                 crate::toast::Severity::Info,
-                "Lens preview unavailable",
-                "Stop quick recording before switching to lens preview.",
+                "Vista de la lente no disponible",
+                "Para la grabación rápida antes de ver la lente.",
             );
             s.sync_toasts(&app);
             return;
@@ -4252,8 +4296,8 @@ fn main() -> anyhow::Result<()> {
                 .calibration
                 .as_ref()
                 .map_or(0, |cal| cal.projection.camera_count());
-            let choices: Vec<slint::SharedString> = std::iter::once("No source audio".into())
-                .chain((1..=count).map(|index| format!("Camera {index}").into()))
+            let choices: Vec<slint::SharedString> = std::iter::once("Sin audio original".into())
+                .chain((1..=count).map(|index| format!("Cámara {index}").into()))
                 .collect();
             app.set_export_audio_options(std::rc::Rc::new(slint::VecModel::from(choices)).into());
             if app.get_export_audio_choice() as usize > count {
@@ -4303,7 +4347,7 @@ fn main() -> anyhow::Result<()> {
                     app.set_export_native_available(false);
                     app.set_export_native_width(0);
                     app.set_export_native_height(0);
-                    app.set_export_native_error("Load a calibration first.".into());
+                    app.set_export_native_error("Carga antes una calibración.".into());
                 }
             }
             app.set_export_dialog_open(true);
@@ -4318,7 +4362,7 @@ fn main() -> anyhow::Result<()> {
             &app_weak,
             || {
                 let task = rfd::AsyncFileDialog::new()
-                    .set_title("Export stitched video to...")
+                    .set_title("Guardar el vídeo en...")
                     .add_filter("MP4", &["mp4"])
                     .add_filter("MOV", &["mov"])
                     .add_filter("MKV", &["mkv"])
@@ -4345,7 +4389,7 @@ fn main() -> anyhow::Result<()> {
             &app_weak,
             || {
                 let task = rfd::AsyncFileDialog::new()
-                    .set_title("Select YOLO ONNX model")
+                    .set_title("Elige el modelo YOLO (ONNX)")
                     .add_filter("ONNX", &["onnx"])
                     .pick_file();
                 async move { task.await.map(file_handle_to_path) }
@@ -4418,15 +4462,15 @@ fn main() -> anyhow::Result<()> {
             return;
         }
         if s.is_recording() {
-            app.set_export_error_text("Stop quick recording before starting export.".into());
+            app.set_export_error_text("Para la grabación rápida antes de exportar.".into());
             return;
         }
         if s.calibration_job.is_some() {
-            app.set_export_error_text("Wait for calibration to finish before exporting.".into());
+            app.set_export_error_text("Espera a que termine la calibración para exportar.".into());
             return;
         }
         if s.network.is_opening() {
-            app.set_export_error_text("Wait for the RTSP connection to finish or cancel it.".into());
+            app.set_export_error_text("Espera a que conecte la cámara, o cancela la conexión.".into());
             return;
         }
         let output_path = PathBuf::from(&output_str);
@@ -4434,7 +4478,7 @@ fn main() -> anyhow::Result<()> {
             if !parent.exists() {
                 log::warn!("Export: output directory does not exist: {}", parent.display());
                 app.set_export_error_text(
-                    format!("Output directory does not exist: {}", parent.display()).into(),
+                    format!("La carpeta de salida no existe: {}", parent.display()).into(),
                 );
                 return;
             }
@@ -4586,7 +4630,7 @@ fn main() -> anyhow::Result<()> {
         s.export_rx = Some(rx);
         s.export_stream = crate::export::StreamState::new(stream_url.is_some());
         let stream_monitor = s.export_stream.monitor();
-        app.set_export_stream_status(if stream_url.is_some() { "Stream: waiting for output…".into() } else { "".into() });
+        app.set_export_stream_status(if stream_url.is_some() { "Emisión: esperando la salida…".into() } else { "".into() });
         app.set_export_stream_failed(false);
 
         // Pause preview playback to avoid GPU contention with the
@@ -4607,7 +4651,7 @@ fn main() -> anyhow::Result<()> {
         s.last_export_benchmark = None;
         app.set_has_export_benchmark(false);
         export::reset_telemetry(&app);
-        app.set_export_status_text("Initializing…".into());
+        app.set_export_status_text("Preparando…".into());
         app.set_export_dialog_open(false);
 
         let app_weak_bg = app_weak.clone();
@@ -4671,14 +4715,14 @@ fn main() -> anyhow::Result<()> {
                         app.set_last_output_path(path.display().to_string().into());
                         s.toasts.push_with_ttl(
                             crate::toast::Severity::Info,
-                            "Recording saved",
-                            format!("{frames} frames\n{}", path.display()),
+                            "Grabación guardada",
+                            format!("{frames} fotogramas\n{}", path.display()),
                             Duration::from_secs(8),
                         );
                     }
                     Err(e) => {
                         s.toasts
-                            .push(crate::toast::Severity::Error, "Recording failed", e);
+                            .push(crate::toast::Severity::Error, "Ha fallado la grabación", e);
                     }
                 }
                 s.sync_toasts(&app);
@@ -4691,7 +4735,7 @@ fn main() -> anyhow::Result<()> {
                         app.set_recording(true);
                         s.toasts.push(
                             crate::toast::Severity::Info,
-                            "Recording started",
+                            "Grabando",
                             path.display().to_string(),
                         );
                         s.sync_toasts(&app);
@@ -4701,7 +4745,7 @@ fn main() -> anyhow::Result<()> {
                     log::error!("Recording failed: {e}");
                     if let Some(app) = app_weak.upgrade() {
                         s.toasts
-                            .push(crate::toast::Severity::Error, "Recording failed", e);
+                            .push(crate::toast::Severity::Error, "Ha fallado la grabación", e);
                         s.sync_toasts(&app);
                     }
                 }
@@ -4729,16 +4773,16 @@ fn main() -> anyhow::Result<()> {
             Ok(()) => {
                 s.toasts.push(
                     crate::toast::Severity::Info,
-                    "Benchmark copied",
-                    "Privacy-safe export benchmark copied to clipboard.",
+                    "Datos copiados",
+                    "Datos de rendimiento copiados, sin información personal.",
                 );
             }
             Err(e) => {
                 log::warn!("Failed to copy export benchmark to clipboard: {e}");
                 s.toasts.push(
                     crate::toast::Severity::Error,
-                    "Copy failed",
-                    "Could not write benchmark to clipboard.",
+                    "No se pudo copiar",
+                    "No se pudieron copiar los datos.",
                 );
             }
         }
@@ -4792,8 +4836,8 @@ fn main() -> anyhow::Result<()> {
 
         s.toasts.push(
             crate::toast::Severity::Info,
-            "Report queued",
-            "The report has been queued for delivery.",
+            "Informe en cola",
+            "El informe se enviará en breve.",
         );
 
         if let Some(app) = app_weak.upgrade() {
@@ -4867,9 +4911,15 @@ fn pump_ui_events(
         match s.playback.poll_seek() {
             Ok(ready) => s.preview_dirty |= ready,
             Err(error) => {
-                log::error!("Seek failed: {error}");
+                log::error!("No se pudo saltar a ese punto: {error}");
                 if let Some(app) = app_weak.upgrade() {
-                    app.set_status_text(format!("Seek failed: {error}").into());
+                    app.set_status_text(
+                        format!(
+                            "No se pudo saltar a ese punto: {}",
+                            crate::es::text(&error.to_string())
+                        )
+                        .into(),
+                    );
                 }
             }
         }
@@ -4901,7 +4951,7 @@ fn pump_ui_events(
             log::warn!("Failed to rebuild preview after export: {e}");
             s.unload_pipeline();
             s.toasts
-                .push(Severity::Error, "Could not restore preview", e);
+                .push(Severity::Error, "No se pudo recuperar la vista previa", e);
             if let Some(app) = app_weak.upgrade() {
                 s.sync_unloaded_preview_ui(&app);
                 crate::toast::sync_to_ui(&s.toasts, &app);
@@ -4943,11 +4993,11 @@ fn pump_ui_events(
                             Severity::Info
                         },
                         if app.get_export_stream_failed() {
-                            "Recording saved; streaming failed"
+                            "Grabación guardada; falló la emisión"
                         } else {
-                            "Export complete"
+                            "Exportación terminada"
                         },
-                        format!("{frames} frames to {}", path.display()),
+                        format!("{frames} fotogramas en {}", path.display()),
                     );
                     crate::toast::sync_to_ui(&s.toasts, &app);
 
@@ -4992,7 +5042,7 @@ fn pump_ui_events(
                 }
                 ExportOutcome::Cancelled => {
                     app.set_export_status_text("".into());
-                    app.set_status_text("Export cancelled".into());
+                    app.set_status_text("Exportación cancelada".into());
                     #[cfg(feature = "automation")]
                     if s.auto_export_mode {
                         log::warn!(
@@ -5008,26 +5058,22 @@ fn pump_ui_events(
                     app.set_export_status_text("".into());
                     let (title, body) = match &err {
                         reco_io::stitch_job::StitchError::EmptyOutput { .. } => (
-                            "Export produced no video",
-                            "The selected codec may not be supported on this hardware. Try H.264 or HEVC.".to_string(),
+                            "La exportación no ha creado ningún vídeo",
+                            "Puede que tu equipo no admita ese códec. Prueba con H.264 o HEVC."
+                                .to_string(),
                         ),
-                        reco_io::stitch_job::StitchError::Gpu(e) => (
-                            "GPU error",
-                            format!("{e}"),
-                        ),
-                        reco_io::stitch_job::StitchError::Calibration(e) => (
-                            "Calibration error",
-                            e.clone(),
-                        ),
+                        reco_io::stitch_job::StitchError::Gpu(e) => {
+                            ("Error de la gráfica", format!("{e}"))
+                        }
+                        reco_io::stitch_job::StitchError::Calibration(e) => {
+                            ("Error de calibración", e.clone())
+                        }
                         reco_io::stitch_job::StitchError::Session(
                             reco_core::session::SessionError::Config(detail),
-                        ) => ("Export failed", detail.clone()),
-                        other => (
-                            "Export failed",
-                            format!("{other}"),
-                        ),
+                        ) => ("Ha fallado la exportación", detail.clone()),
+                        other => ("Ha fallado la exportación", format!("{other}")),
                     };
-                    let status = format!("Export failed - {body}");
+                    let status = format!("Ha fallado la exportación: {body}");
                     let msg = format!("{err}");
                     if let Some(ref t) = s.telemetry {
                         let codec = app.get_export_codec().to_string();
@@ -5110,7 +5156,13 @@ fn vsync_render_tick(state: &Rc<RefCell<AppState>>, app_weak: &slint::Weak<RecoA
                         s.clear_coverage_worker_error_status();
                     }
                 }
-                Err(error) => app.set_status_text(format!("Cannot resize preview: {error}").into()),
+                Err(error) => app.set_status_text(
+                    format!(
+                        "No se pudo cambiar el tamaño de la vista previa: {}",
+                        crate::es::text(&error.to_string())
+                    )
+                    .into(),
+                ),
             }
         }
     }
@@ -5126,7 +5178,7 @@ fn vsync_render_tick(state: &Rc<RefCell<AppState>>, app_weak: &slint::Weak<RecoA
                 log::error!("Playback tick error: {e}{}", emit.suffix());
             }
             if let Some(app) = app_weak.upgrade() {
-                app.set_status_text(format!("Error: {e}").into());
+                app.set_status_text(format!("Error: {}", crate::es::text(&e.to_string())).into());
             }
             false
         }
@@ -5137,7 +5189,7 @@ fn vsync_render_tick(state: &Rc<RefCell<AppState>>, app_weak: &slint::Weak<RecoA
     {
         app.set_playing(s.playback.state() == PlayState::Playing);
         if s.playback.state() == PlayState::Finished {
-            app.set_status_text("Playback finished".into());
+            app.set_status_text("Fin del vídeo".into());
         }
     }
 
@@ -5158,8 +5210,11 @@ fn vsync_render_tick(state: &Rc<RefCell<AppState>>, app_weak: &slint::Weak<RecoA
         let _ = s.stop_recording();
         if let Some(app) = app_weak.upgrade() {
             app.set_recording(false);
-            s.toasts
-                .push(crate::toast::Severity::Error, "Recording failed", error);
+            s.toasts.push(
+                crate::toast::Severity::Error,
+                "Ha fallado la grabación",
+                error,
+            );
         }
     }
     let submitted = if let (Some(app), Some(img)) = (app_weak.upgrade(), img) {
@@ -5352,7 +5407,7 @@ fn load_calibration_and_update(
                     app.set_status_text(title.into());
                 }
                 s.toasts
-                    .push(Severity::Error, "Calibration unchanged", error);
+                    .push(Severity::Error, "La calibración no ha cambiado", error);
                 s.sync_toasts(&app);
             }
             false
@@ -5381,8 +5436,11 @@ fn update_preview_ui(
                 let _ = s.stop_recording();
                 if let Some(app) = app_weak.upgrade() {
                     app.set_recording(false);
-                    s.toasts
-                        .push(crate::toast::Severity::Error, "Recording failed", error);
+                    s.toasts.push(
+                        crate::toast::Severity::Error,
+                        "Ha fallado la grabación",
+                        error,
+                    );
                     s.sync_toasts(&app);
                 }
             }
@@ -5396,7 +5454,7 @@ fn update_preview_ui(
                 );
                 sync_frame_display(&app, s.playback.frame_index(), total, fps);
                 app.set_fps(fps as f32);
-                app.set_status_text(format!("Ready - {:.0} fps - {total} frames", fps).into());
+                app.set_status_text(format!("Listo - {:.0} fps - {total} fotogramas", fps).into());
                 // The export trim defaults to the whole clip. When the input
                 // length changes (new file, appended segments, or a shorter
                 // clip) a previously seeded trim end would stick to the old
@@ -5471,9 +5529,9 @@ fn update_preview_ui(
         Ok(false) => {
             if let Some(app) = app_weak.upgrade() {
                 let status = if s.shared_gpu.is_some() {
-                    "Select a calibration and its video inputs"
+                    "Elige tu cámara (o una calibración) y sus vídeos"
                 } else {
-                    "GPU preview unavailable"
+                    "Vista previa no disponible"
                 };
                 app.set_status_text(status.into());
             }
@@ -5504,19 +5562,19 @@ fn update_preview_ui(
 fn classify_init_error(err: &str) -> (String, String) {
     if err.contains("invalid input path") {
         let title = if err.contains("file not found") {
-            "File not found"
+            "No se encuentra el archivo"
         } else if err.contains("permission denied") {
-            "Permission denied"
+            "Sin permiso para abrirlo"
         } else if err.contains("file is empty") {
-            "Empty file"
+            "El archivo está vacío"
         } else if err.contains("not a regular file") {
-            "Not a video file"
+            "No es un vídeo"
         } else {
-            "Invalid file"
+            "Archivo no válido"
         };
         (title.to_string(), err.to_string())
     } else {
-        ("Init failed".to_string(), err.to_string())
+        ("No se pudo iniciar".to_string(), err.to_string())
     }
 }
 
@@ -5542,7 +5600,7 @@ fn format_calibration_review_summary(
             _ => format!("#{} {}m", idx + 1, c.matches),
         })
         .collect();
-    format!("{reason}\nPairs: {}", pairs.join(" | "))
+    format!("{reason}\nPares: {}", pairs.join(" | "))
 }
 
 /// Handle a calibration result from the background thread.
@@ -5571,11 +5629,11 @@ fn handle_calibration_result(
             {
                 state
                     .toasts
-                    .push(Severity::Warn, "Calibration needs review", summary.clone());
+                    .push(Severity::Warn, "Revisa la calibración", summary.clone());
                 if let Some(app) = app_weak.upgrade() {
                     app.set_calibration_needs_review(true);
                     app.set_calibration_review_summary(summary.clone().into());
-                    app.set_status_text(format!("Review calibration: {reason}").into());
+                    app.set_status_text(format!("Revisa la calibración: {reason}").into());
                     crate::toast::sync_to_ui(&state.toasts, &app);
                 }
                 state.review_calibration =
@@ -5630,9 +5688,11 @@ fn handle_calibration_result(
                             }
                             Err(error) => {
                                 log::warn!("Failed to auto-save calibration: {error}");
-                                state
-                                    .toasts
-                                    .push(Severity::Error, "Calibration not saved", error);
+                                state.toasts.push(
+                                    Severity::Error,
+                                    "Calibración sin guardar",
+                                    error,
+                                );
                                 false
                             }
                         }
@@ -5648,7 +5708,7 @@ fn handle_calibration_result(
                         app.set_calibration_path(cal_label.into());
                         sync_recent_paths(&state.user_settings, &app);
                         app.set_status_text(
-                            format!("Auto-calibrated - {:.0} fps - {total} frames", fps,).into(),
+                            format!("Calibrado - {:.0} fps - {total} fotogramas", fps,).into(),
                         );
                         set_lens_profile_props(&app, left_profile, right_profile);
                         app.set_cal_dirty(!saved);
@@ -5659,14 +5719,14 @@ fn handle_calibration_result(
                             let preview_body = review_summary
                                 .as_ref()
                                 .map(|(reason, _)| {
-                                    format!("{reason} Use Save to accept this candidate.")
+                                    format!("{reason} Pulsa Guardar para aceptarla.")
                                 })
                                 .unwrap_or_else(|| {
-                                    "Inspect the seam and use Save to accept this candidate.".into()
+                                    "Mira la unión y pulsa Guardar si te convence.".into()
                                 });
                             state.toasts.push(
                                 Severity::Warn,
-                                "Unsaved calibration preview",
+                                "Vista de una calibración sin guardar",
                                 preview_body,
                             );
                             crate::toast::sync_to_ui(&state.toasts, &app);
@@ -5679,8 +5739,10 @@ fn handle_calibration_result(
                         if had_bridge && state.bridge.is_none() {
                             state.sync_unloaded_preview_ui(&app);
                         }
-                        app.set_status_text("Post-calibration init failed".into());
-                        state.toasts.push(Severity::Error, "Init failed", e.clone());
+                        app.set_status_text("No se pudo iniciar tras calibrar".into());
+                        state
+                            .toasts
+                            .push(Severity::Error, "No se pudo iniciar", e.clone());
                         crate::toast::sync_to_ui(&state.toasts, &app);
                     }
                 }
@@ -5688,7 +5750,7 @@ fn handle_calibration_result(
         }
         Err(reco_calibrate::video::CalibrateVideosError::TimingRequired) => {
             if let Some(app) = app_weak.upgrade() {
-                app.set_status_text("Match an event in both recordings. Enter the right frame minus the left frame, then calibrate again.".into());
+                app.set_status_text("Busca un mismo instante en los dos vídeos, escribe el desfase y calibra otra vez.".into());
             }
         }
         Err(e) => {
@@ -5697,12 +5759,14 @@ fn handle_calibration_result(
                 t.calibration_error(&e.to_string());
             }
             if let Some(app) = app_weak.upgrade() {
-                app.set_status_text("Calibration failed".into());
+                app.set_status_text("Ha fallado la calibración".into());
                 // Toast wants a display-ready message; stringify at
                 // the UI boundary (not across the mpsc channel).
-                state
-                    .toasts
-                    .push(Severity::Error, "Auto-calibration failed", e.to_string());
+                state.toasts.push(
+                    Severity::Error,
+                    "Ha fallado la calibración automática",
+                    e.to_string(),
+                );
                 crate::toast::sync_to_ui(&state.toasts, &app);
             }
         }
@@ -5764,8 +5828,8 @@ fn apply_pending_update(
     }
     toasts.push_with_ttl(
         Severity::Info,
-        format!("Update available: {tag}"),
-        "Click \"Update available\" in the toolbar to open the download page.",
+        format!("Hay una versión nueva de Reco: {tag}"),
+        "Es la versión original, en inglés y sin tus cámaras. No hace falta instalarla.",
         Duration::from_secs(30),
     );
     log::info!("Toast pushed for update {tag}");
