@@ -1,0 +1,76 @@
+name: Apple desde Intel
+
+on:
+  push:
+    branches: [apple-cruzado]
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  MACOSX_DEPLOYMENT_TARGET: '14.0'
+  CARGO_PROFILE_RELEASE_LTO: 'off'
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
+  CRUZADO: '1'
+
+jobs:
+  mac:
+    runs-on: macos-15-intel
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Bibliotecas
+        run: |
+          set -euo pipefail
+          T=$RUNNER_TEMP
+          curl -fL --retry 3 -o "$T/micromamba" https://github.com/mamba-org/micromamba-releases/releases/latest/download/micromamba-osx-64
+          chmod +x "$T/micromamba"; export MAMBA_ROOT_PREFIX="$T/mamba"
+          "$T/micromamba" create -y -p "$T/host" --override-channels -c conda-forge pkg-config
+          "$T/micromamba" create -y -p "$T/libs" --platform osx-arm64 --override-channels -c conda-forge ffmpeg=8
+          lipo -archs "$T/libs/bin/ffmpeg"
+          python3 - <<'PY'
+          import hashlib, json, os, tarfile, urllib.request
+          item = json.load(open("scripts/macos-desktop.json"))["onnxruntime"]["arm64"]
+          data = urllib.request.urlopen(item["url"]).read()
+          assert hashlib.sha256(data).hexdigest() == item["sha256"]
+          path = os.environ["RUNNER_TEMP"] + "/ort.tgz"; open(path, "wb").write(data)
+          tarfile.open(path).extractall(os.environ["RUNNER_TEMP"] + "/ort", filter="data")
+          PY
+          ort=$(find "$T/ort" -name 'libonnxruntime.*.dylib' -type f -not -path '*.dSYM/*' | head -1); test -e "$ort"
+          sdk=$(xcrun --show-sdk-path)
+          {
+            echo "ORT_LIB=$ort"
+            echo "PKG_CONFIG=$T/host/bin/pkg-config"
+            echo "PKG_CONFIG_ALLOW_CROSS=1"
+            echo "PKG_CONFIG_LIBDIR=$T/libs/lib/pkgconfig"
+            echo "SDKROOT=$sdk"
+            echo "BINDGEN_EXTRA_CLANG_ARGS=--target=arm64-apple-darwin -isysroot $sdk"
+            echo "LIBCLANG_PATH=$(dirname "$(xcrun --find clang)")/../lib"
+            echo "CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS=-C link-arg=-Wl,-rpath,@loader_path -C link-arg=-Wl,-headerpad_max_install_names"
+          } >> "$GITHUB_ENV"
+          curl -fL --retry 3 -o "$T/yolo26n.onnx" https://github.com/reco-project/video-stitcher/releases/download/v0.5.4/yolo26n.onnx
+      - run: rustup target add aarch64-apple-darwin
+      - uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        with:
+          key: apple-cruzado
+          cache-on-failure: true
+      - name: Compilar
+        run: cargo build --release --target aarch64-apple-darwin -p reco-gui --features load-dynamic
+      - name: Crear DMG
+        timeout-minutes: 30
+        run: |
+          mkdir salida
+          bash empaquetado/mac_dmg.sh arm64 target/aarch64-apple-darwin/release/reco-gui "$RUNNER_TEMP/libs/lib" "$ORT_LIB" "$RUNNER_TEMP/yolo26n.onnx" salida/Reco-Mac-Apple.dmg
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: Reco-Mac-Apple
+          path: salida/*.dmg
+          if-no-files-found: error
+      - name: Publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload instaladores salida/* --repo "$GITHUB_REPOSITORY" --clobber

@@ -36,6 +36,8 @@ PLIST
 plutil -lint "$app/Contents/Info.plist"
 codesign --force --deep --sign - "$app"
 codesign --verify --deep --strict "$app"
+# An Intel host cannot run Apple silicon binaries.
+if [ -z "${CRUZADO:-}" ]; then
 # Opening the window freezes GitHub's virtual Macs (no real GPU), so load every library instead.
 mkdir "$work/home"
 limit 120 python3 - "$app/Contents/MacOS" <<'PY'
@@ -47,6 +49,7 @@ print(len(libraries), "bibliotecas cargan bien")
 PY
 env -i HOME="$work/home" PATH=/usr/bin:/bin "$app/Contents/MacOS/ffmpeg" -nostdin -v error -f lavfi -i testsrc2=s=2240x896:d=1 -c:v libx264 "$work/t.mp4"
 env -i HOME="$work/home" PATH=/usr/bin:/bin "$app/Contents/MacOS/ffprobe" -v error "$work/t.mp4"
+fi
 ln -s /Applications "$work/dmg/Aplicaciones"
 cp empaquetado/LEEME.txt "$work/dmg/LEEME.txt"
 for i in 1 2 3; do limit 240 hdiutil create -volname Reco -srcfolder "$work/dmg" -ov -format UDZO "$out" && break || sleep 10; done
